@@ -11,7 +11,16 @@ const VIDEO = '/demo-photos/demo-clip.mp4';
 const POSTER_URL = `/api/images?path=${encodeURIComponent(VIDEO)}&size=thumbnail`;
 
 test.describe('demo video poster (#102)', () => {
-  test('the gallery lists the clip and its poster loads in the card', async ({ page }) => {
+  test('the gallery lists the clip and its poster loads in the card', async ({ page, request }) => {
+    // The card cannot show a decoded poster when ffmpeg is missing: the route
+    // answers 501 and the <img> stays empty. Probe first so this test reports
+    // "skipped" on such a box instead of timing out on naturalWidth.
+    const probe = await request.get(POSTER_URL);
+    if (probe.status() === 501) {
+      expect((await probe.text()).toLowerCase()).toContain('ffmpeg');
+      test.skip();
+    }
+
     await page.goto('/');
 
     const card = page.locator('.obs-photo-card').filter({ hasText: 'demo-clip.mp4' }).first();
@@ -35,7 +44,7 @@ test.describe('demo video poster (#102)', () => {
     // of this test cannot run.
     if (first.status() === 501) {
       expect((await first.text()).toLowerCase()).toContain('ffmpeg');
-      test.skip(true, 'ffmpeg is not installed on this machine');
+      test.skip();
     }
 
     expect(first.status()).toBe(200);
