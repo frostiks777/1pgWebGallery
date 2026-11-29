@@ -115,7 +115,7 @@ Skip the `.env.local` step entirely to explore the bundled demo photos.
 
 ### Environment variables
 
-All twelve variables the app reads, with the defaults baked into the code.
+All sixteen variables the app reads, with the defaults baked into the code.
 [`.env.example`](./.env.example) lists the same set with inline comments.
 
 | Variable | Default | Purpose |
@@ -129,9 +129,13 @@ All twelve variables the app reads, with the defaults baked into the code.
 | `COLOCATED_THUMBS_DIR` | `.thumbs-v2` | Name of that co-located folder |
 | `CACHE_DIR` | `<cwd>/.data` | Local thumbnails **and** per-folder settings — see the warning below |
 | `VIDEO_PREVIEW_MAX_MB` | `300` | Skip poster extraction above this size |
+| `FFMPEG_TIMEOUT_MS` | `90000` | Hard wall-clock ceiling for an ffmpeg run; the child is SIGKILLed past it |
+| `FFPROBE_TIMEOUT_MS` | `30000` | Ceiling for the ffmpeg/ffprobe availability probe |
+| `VIDEO_DOWNLOAD_TIMEOUT_MS` | `120000` | How long to wait for a video from WebDAV before giving up |
 | `API_SECRET_TOKEN` | — | Require `Authorization: Bearer <token>` on API routes. Empty → auth off |
 | `API_RATE_LIMIT` | `3000` | Requests per IP per window |
 | `API_RATE_WINDOW` | `60000` | Rate-limit window in ms |
+| `API_RATE_MAP_MAX` | `10000` | Distinct IPs kept by the in-memory rate limiter before sweeping expired entries |
 
 > ⚠️ **`CACHE_DIR` is state, not scratch space.** Besides thumbnails it holds
 > `.data/dir-meta/<folder>.json` — your hidden photos, panorama marks and folder covers.

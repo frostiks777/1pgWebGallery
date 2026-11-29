@@ -27,7 +27,8 @@ const execFileAsync = promisify(execFile);
 //   before  -ss 4.6 -i file -frames:v 1                 →  11 582 ms
 //   after   -ss 0 -skip_frame nokey -threads 1 ...      →   1 405 ms
 //
-// Two independent multipliers, both required:
+// The gain above comes from the first flag; the second is a boundary, not a
+// multiplier:
 //
 //  1. `-skip_frame nokey`. Seeking into a long-GOP stream forces ffmpeg to
 //     DECODE every frame from the preceding keyframe — for this clip that is
@@ -35,10 +36,15 @@ const execFileAsync = promisify(execFile);
 //     went. A poster does not need an exact frame: decoding the first keyframe
 //     and stopping is ~8x cheaper.
 //
-//  2. `-threads 1`. The box has one core. Letting ffmpeg spin up a thread pool
-//     buys nothing and competes with nginx's single worker for that core —
-//     which is precisely how one poster request became a site-wide outage
-//     (MEMORY.md, 2026-10-16).
+//  2. `-threads 1` sits AFTER `-i`, so ffmpeg applies it to the encoder, not
+//     to the HEVC decoder: the decoder keeps its default thread count. The 8x
+//     gain above is therefore attributable to `-skip_frame nokey`, not to this
+//     flag. It stays because the output is a single frame and there is no
+//     reason to let the encoder build a pool, but it does NOT make decoding
+//     single-threaded. Moving it before `-i` would cap the decoder, but that
+//     changes the measured command and needs a fresh run on the prod box.
+//     What actually keeps ffmpeg from competing with nginx on the one-core
+//     box is `withFfmpegSlot` (one process at a time), not this flag.
 //
 // `-an -sn` drop audio/subtitle streams we never decode anyway.
 //
