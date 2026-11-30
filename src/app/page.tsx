@@ -258,6 +258,10 @@ export default function GalleryPage() {
   // Auth state
   const [authRequired, setAuthRequired] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(true);
+  // False until GET /api/auth has answered. `isAuthenticated` defaults to
+  // true (correct for demo mode), but acting on that guess before the
+  // password gate is known fired a 401 PATCH for anonymous visitors (#199).
+  const [authResolved, setAuthResolved] = useState(false);
   const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState(false);
@@ -312,7 +316,11 @@ export default function GalleryPage() {
       .then((data: { authenticated: boolean; required: boolean }) => {
         setAuthRequired(data.required);
         setIsAuthenticated(data.authenticated);
+        setAuthResolved(true);
       })
+      // On failure `authResolved` stays false on purpose: guessing "no gate"
+      // and mutating would reintroduce the anonymous 401 (#199); covers just
+      // stay uninitialised until the next page load.
       .catch(() => {});
   }, []);
 
@@ -355,6 +363,13 @@ export default function GalleryPage() {
 
   // Auto-populate covers on first visit to a folder that has none yet
   useEffect(() => {
+    // Never guess the gate state: until /api/auth answers, `isAuthenticated`
+    // is the demo-mode default and a PATCH would answer 401 for anonymous
+    // visitors, which is exactly the console error Lighthouse flagged (#199).
+    if (!authResolved) return;
+    // Mutating .data/dir-meta is owner-only (#151); the anonymous read path
+    // already degrades to `{ paths: [] }`, so there is nothing to initialise.
+    if (authRequired && !isAuthenticated) return;
     if (!coversInitialized || coverPaths.length > 0 || isLoading || photos.length === 0) return;
     const firstN = photos.slice(0, MAX_COVERS).map((p) => p.path);
     fetch('/api/covers', {
@@ -370,7 +385,7 @@ export default function GalleryPage() {
         if (resp.ok) setCoverPaths(firstN);
       })
       .catch(() => {});
-  }, [coversInitialized, coverPaths.length, isLoading, photos, currentPath, MAX_COVERS, setCoverPaths]);
+  }, [authResolved, authRequired, isAuthenticated, coversInitialized, coverPaths.length, isLoading, photos, currentPath, MAX_COVERS, setCoverPaths]);
 
   // Scroll-to-top: show button after scrolling 300px
   useEffect(() => {
