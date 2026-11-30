@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.8.3](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.2...v1.8.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **images:** mtime в серверных ключах кэша миниатюр ([3078e78](https://github.com/frostiks777/1pgWebGallery/commit/3078e78a2bfaf2a13aadbb85da625530eb8031e1))
+* **images:** ключевать кэш миниатюр по mtime источника ([#128](https://github.com/frostiks777/1pgWebGallery/issues/128)) ([9461354](https://github.com/frostiks777/1pgWebGallery/commit/9461354f5f0380ccbf3e40dd7ed8ee1b6b32678a))
+* track the EGM bundle's nested skills directory ([081a166](https://github.com/frostiks777/1pgWebGallery/commit/081a16694ae0e0443b93b48f5aa78096b88cb173))
+
 ## [1.8.2](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.1...v1.8.2) (2026-11-30)
 
 
