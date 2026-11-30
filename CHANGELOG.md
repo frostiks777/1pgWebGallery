@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.2](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.1...v1.8.2) (2026-11-30)
+
+
+### Documentation
+
+* **memory:** синхронизировать состояние с cbf5e0c и форсировать 1.8.2 ([a40df31](https://github.com/frostiks777/1pgWebGallery/commit/a40df31d6d84ca5ef584cc4fcf69053c21651abb))
+
 ## [1.8.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.0...v1.8.1) (2026-11-23)
 
 
