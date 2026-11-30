@@ -84,6 +84,9 @@ audit-report/
 # The blanket `skills/` rule above (project specific) would otherwise also hide our
 # own .agents/skills/ definitions — those are committed, so explicitly un-ignore them.
 !.agents/skills/
+# The EGM skill keeps the upstream plugin layout, which includes a nested skills/
+# directory; the blanket `skills/` rule above would silently drop it from commits.
+!.agents/skills/elephant-goldfish-model/skills/
 
 # npm regenerates its own lockfile locally; bun.lock is the committed one
 package-lock.json

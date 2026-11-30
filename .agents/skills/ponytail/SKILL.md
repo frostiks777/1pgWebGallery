@@ -1,6 +1,6 @@
 ---
 name: ponytail
-description: Use before adding a new dependency, abstraction, wrapper, helper, or file — «добавь либу», «вынеси в модуль», «сделай обёртку», «нужен util-хелпер». Force-check: can the task be solved with an existing component, a config value, an existing dep from package.json, or a 1–5 line inline edit? Only if not — propose the new abstraction and justify it in one sentence.
+description: "Use before adding a new dependency, abstraction, wrapper, helper, or file — «добавь либу», «вынеси в модуль», «сделай обёртку», «нужен util-хелпер». Force-check: can the task be solved with an existing component, a config value, an existing dep from package.json, or a 1–5 line inline edit? Only if not — propose the new abstraction and justify it in one sentence."
 ---
 
 # Ponytail
@@ -21,11 +21,11 @@ description: Use before adding a new dependency, abstraction, wrapper, helper, o
 Последовательно проверь каждый пункт. Если на любом ответ «да» — новую абстракцию НЕ создавай.
 
 1. **Можно решить уже существующей утилитой проекта?**
-   Проверь: `src/lib/` (`webdav.ts`, `dir-meta.ts`, `auth.ts`, `ffmpeg.ts`, `videoExt.ts`), `src/components/gallery/` (шесть раскладок, `PhotoCard`, `Lightbox`), `src/components/ui/` (Radix/shadcn-примитивы), `src/lib/utils.ts` (`cn`).
-2. **Можно решить уже подключённой зависимостью из `package.json`?**
-   Проверь: `react`, `next`, `webdav`, `sharp`, `zod`, `lucide-react`, `framer-motion`, `class-variance-authority`, `clsx`, `tailwind-merge`, `@radix-ui/*`, `sonner`, `next-themes`.
+   Проверь: сначала поиск по коду и существующим модулям/компонентам — возможно, нужное уже есть.
+2. **Можно решить уже подключённой зависимостью?**
+   Проверь манифест проекта (`package.json`, `pom.xml`, `requirements.txt`, `go.mod` — что есть).
 3. **Можно решить конфигурацией?**
-   Изменить значение в `next.config.ts` / `tsconfig.json` / `eslint.config.mjs` / `tailwind.config.ts` / `components.json` / `playwright.config.ts`.
+   Изменить значение в конфигурационных файлах проекта (линтер, сборка, тесты).
 4. **Можно решить 1–5 строк в существующем файле?**
    Inline-правка предпочтительнее нового файла, если длина ≤ 5 строк и переиспользования не предвидится.
 5. **Действительно нужна новая абстракция?**
@@ -43,9 +43,8 @@ description: Use before adding a new dependency, abstraction, wrapper, helper, o
 Если все 4 «нет», обоснуй новую абстракцию **одним предложением** в PR/MEMORY/ADR:
 
 ```markdown
-Новая утилита `formatDate.ts` нужна, потому что форматирование даты съёмки
-используется в 3 местах (`PhotoCard`, `Lightbox`, сортировка по дате) и
-логика > 5 строк (парсинг EXIF-даты, фолбэк на дату файла, локализация).
+Новая утилита `formatDate.ts` нужна, потому что форматирование даты используется
+в 3 местах и логика > 5 строк (парсинг, фолбэк, локализация).
 ```
 
 Без такого обоснования — не добавлять.
