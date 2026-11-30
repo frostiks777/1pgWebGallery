@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.4](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.3...v1.8.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* **gallery:** не инициализировать обложки анонимно при password gate ([a68e7ac](https://github.com/frostiks777/1pgWebGallery/commit/a68e7acd7d5ccef67be4ad66ef64a00cfcf76843))
+* **gallery:** не инициализировать обложки анонимно при password gate ([#199](https://github.com/frostiks777/1pgWebGallery/issues/199)) ([a536348](https://github.com/frostiks777/1pgWebGallery/commit/a5363489b784e5a9c95c03af0b435fc4597750ab))
+
 ## [1.8.3](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.2...v1.8.3) (2026-11-30)
 
 
