@@ -3,7 +3,6 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import crypto from 'crypto';
 import { pipeline } from 'stream/promises';
 import { Transform } from 'stream';
 import type { Readable } from 'stream';
@@ -11,7 +10,9 @@ import type { WebDAVClient } from 'webdav';
 import { isAuthRequired, validateAuthCookie } from '@/lib/auth';
 import { isVideoFile } from '@/lib/videoExt';
 import { VIDEO_POSTER_WIDTH } from '@/lib/imagePresets';
-import { IMAGE_CACHE_KEY_VERSION, DEFAULT_COLOCATED_THUMBS_DIR } from '@/lib/cacheVersions';
+import { DEFAULT_COLOCATED_THUMBS_DIR } from '@/lib/cacheVersions';
+import { imageCacheHash, colocatedThumbFileName, photoParentDir } from '@/lib/imageCacheKey';
+import { findPhotoMtime } from '@/lib/photoListing';
 import { IMAGE_PRESETS, optimizeImage, thumbExt, isSharpAvailable, fmtBytes, type ImageSize } from '@/lib/imageOptimize';
 import { withSharpSlot, SharpQueueFullError } from '@/lib/sharpQueue';
 import { MAX_VIDEO_BYTES as MAX_VIDEO_BYTES_LIMIT } from '@/lib/videoLimits';
@@ -102,14 +103,13 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 // Local disk cache
 // ─────────────────────────────────────────────────────────────────────────────
 
-function tmpPath(photo: string, size: ImageSize): string {
-  const hash = crypto.createHash('md5').update(`${photo}-${size}-${IMAGE_CACHE_KEY_VERSION}`).digest('hex');
-  return path.join(CACHE_DIR, `${hash}${thumbExt()}`);
+function tmpPath(photo: string, size: ImageSize, mtimeMs: number | null): string {
+  return path.join(CACHE_DIR, `${imageCacheHash(photo, size, mtimeMs)}${thumbExt()}`);
 }
 
-function readTmpCache(photo: string, size: ImageSize): Buffer | null {
+function readTmpCache(photo: string, size: ImageSize, mtimeMs: number | null): Buffer | null {
   try {
-    const p = tmpPath(photo, size);
+    const p = tmpPath(photo, size, mtimeMs);
     if (!fs.existsSync(p)) return null;
     if (Date.now() - fs.statSync(p).mtimeMs > 30 * 86400_000) {
       try { fs.unlinkSync(p); } catch {} return null;
@@ -118,10 +118,10 @@ function readTmpCache(photo: string, size: ImageSize): Buffer | null {
   } catch { return null; }
 }
 
-function writeTmpCache(photo: string, size: ImageSize, buf: Buffer): void {
+function writeTmpCache(photo: string, size: ImageSize, mtimeMs: number | null, buf: Buffer): void {
   try {
     if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true });
-    fs.writeFileSync(tmpPath(photo, size), buf);
+    fs.writeFileSync(tmpPath(photo, size, mtimeMs), buf);
   } catch {}
 }
 
@@ -142,28 +142,32 @@ function safePublicPath(photo: string, ...extra: string[]): string | null {
   return fp;
 }
 
-function localThumbPath(photo: string, size: ImageSize): string | null {
+function localThumbPath(photo: string, size: ImageSize, mtimeMs: number | null): string | null {
   const segs = photo.split('/').filter(s => s.length > 0 && s !== '..' && s !== '.');
-  const filename = segs.pop();
-  if (!filename) return null;
-  const base = filename.replace(/\.[^.]+$/, '');
-  const fp = path.join(/*turbopackIgnore: true*/ PUBLIC_ROOT, ...segs, THUMBS_SUBDIR, size, `${base}${thumbExt()}`);
+  segs.pop();
+  const fp = path.join(
+    /*turbopackIgnore: true*/ PUBLIC_ROOT,
+    ...segs,
+    THUMBS_SUBDIR,
+    size,
+    colocatedThumbFileName(photo, mtimeMs, thumbExt()),
+  );
   if (!fp.startsWith(PUBLIC_ROOT + path.sep)) return null;
   return fp;
 }
 
-function readLocalThumb(photo: string, size: ImageSize): Buffer | null {
+function readLocalThumb(photo: string, size: ImageSize, mtimeMs: number | null): Buffer | null {
   try {
-    const fp = localThumbPath(photo, size);
+    const fp = localThumbPath(photo, size, mtimeMs);
     if (!fp) return null;
     return fs.existsSync(/*turbopackIgnore: true*/ fp) ? fs.readFileSync(/*turbopackIgnore: true*/ fp) : null;
   }
   catch { return null; }
 }
 
-function writeLocalThumb(photo: string, size: ImageSize, buf: Buffer): void {
+function writeLocalThumb(photo: string, size: ImageSize, mtimeMs: number | null, buf: Buffer): void {
   try {
-    const fp = localThumbPath(photo, size);
+    const fp = localThumbPath(photo, size, mtimeMs);
     if (!fp) return;
     const dir = path.dirname(fp);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -175,22 +179,17 @@ function writeLocalThumb(photo: string, size: ImageSize, buf: Buffer): void {
 // Co-located .thumbs-v2/ — WEBDAV
 // ─────────────────────────────────────────────────────────────────────────────
 
-function davThumbPaths(photo: string, size: ImageSize) {
-  const slash  = photo.lastIndexOf('/');
-  const parent = slash >= 0 ? (photo.slice(0, slash) || '/') : '/';
-  const fname  = slash >= 0 ? photo.slice(slash + 1) : photo;
-  const dot    = fname.lastIndexOf('.');
-  const base   = dot >= 0 ? fname.slice(0, dot) : fname;
-  const dir    = `${parent}/${THUMBS_SUBDIR}/${size}`;
-  return { dir, file: `${dir}/${base}${thumbExt()}` };
+function davThumbPaths(photo: string, size: ImageSize, mtimeMs: number | null) {
+  const dir  = `${photoParentDir(photo)}/${THUMBS_SUBDIR}/${size}`;
+  return { dir, file: `${dir}/${colocatedThumbFileName(photo, mtimeMs, thumbExt())}` };
 }
 
-async function readDavThumb(photo: string, size: ImageSize): Promise<Buffer | null> {
+async function readDavThumb(photo: string, size: ImageSize, mtimeMs: number | null): Promise<Buffer | null> {
   if (!WEBDAV_COLOCATED_ENABLED) return null;
   const c = dav();
   if (!c) return null;
   try {
-    const { file } = davThumbPaths(photo, size);
+    const { file } = davThumbPaths(photo, size, mtimeMs);
     const ab = await withTimeout(
       c.getFileContents(file, { format: 'binary' }) as Promise<ArrayBuffer>,
       10_000, `readThumb ${file}`,
@@ -206,12 +205,12 @@ async function readDavThumb(photo: string, size: ImageSize): Promise<Buffer | nu
   } catch { return null; }
 }
 
-async function writeDavThumb(photo: string, size: ImageSize, buf: Buffer): Promise<void> {
+async function writeDavThumb(photo: string, size: ImageSize, mtimeMs: number | null, buf: Buffer): Promise<void> {
   if (!WEBDAV_COLOCATED_ENABLED || isWebdavWriteBackedOff()) return;
   const c = dav();
   if (!c) return;
   try {
-    const { dir, file } = davThumbPaths(photo, size);
+    const { dir, file } = davThumbPaths(photo, size, mtimeMs);
     const segs = dir.split('/').filter(Boolean);
     let cur = '';
     for (const seg of segs) {
@@ -373,17 +372,50 @@ export async function GET(request: NextRequest) {
         headers: { ...POSTER_PLACEHOLDER_HEADERS },
       });
 
+    // ── 0. Source mtime — the ingredient of every cache key below ───────────
+    //
+    // Resolved before the first cache read: a replaced photo has a new mtime,
+    // so each layer must look under a name derived from the CURRENT source,
+    // not the one it cached a year ago (#128). The `v` query parameter is not
+    // used for this on purpose: it is client-controlled, and keying on it
+    // would let a crafted value grow the cache without bound.
+    let demoFile: string | null = null;
+    let demoStat: fs.Stats | null = null;
+    let sourceMtime: number | null = null;
+    if (isDemo) {
+      demoFile = safePublicPath(decoded);
+      if (demoFile) {
+        try {
+          demoStat = fs.statSync(/*turbopackIgnore: true*/ demoFile);
+          sourceMtime = demoStat.mtimeMs;
+        } catch { demoStat = null; }
+      }
+    } else {
+      // Restrict WebDAV fetches to PHOTOS_DIR to prevent over-broad reads.
+      // This used to run after the co-located cache read; it has to happen
+      // before the listing is consulted for the mtime.
+      const photosDir = process.env.PHOTOS_DIR || '/Photos';
+      const normalizedPhotosDir = photosDir.endsWith('/') ? photosDir : photosDir + '/';
+      if (!decoded.startsWith(normalizedPhotosDir) && decoded !== photosDir) {
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      }
+      // Shares the 30 s listing cache with GET /api/photos, so the common path
+      // (page listing, then N thumbnails) adds no PROPFIND at all — and both
+      // places agree on the mtime that ends up in the URL.
+      sourceMtime = await findPhotoMtime(decoded, dav());
+    }
+
     // ── 1. Local disk cache ────────────────────────────────────────────────
-    const tmpHit = readTmpCache(decoded, size);
+    const tmpHit = readTmpCache(decoded, size, sourceMtime);
     if (tmpHit) return respond(tmpHit, 'HIT');
 
     // ── 2. .thumbs-v2/ co-located cache ─────────────────────────────────────
     const thumbHit = isDemo
-      ? readLocalThumb(decoded, size)
-      : await readDavThumb(decoded, size);
+      ? readLocalThumb(decoded, size, sourceMtime)
+      : await readDavThumb(decoded, size, sourceMtime);
 
     if (thumbHit) {
-      writeTmpCache(decoded, size, thumbHit);
+      writeTmpCache(decoded, size, sourceMtime, thumbHit);
       return respond(thumbHit, 'HIT-COLOCATED');
     }
 
@@ -395,29 +427,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'ffmpeg not available on server' }, { status: 501 });
     }
 
-    // Validate the cheap parts (existence, size, PHOTOS_DIR scope) BEFORE taking
-    // any slot: a 404/413 must not sit in the sharp queue behind real work.
-    let demoFile: string | null = null;
+    // Validate the cheap parts (existence, size) BEFORE taking any slot: a
+    // 404/413 must not sit in the sharp queue behind real work.
     if (isDemo) {
-      demoFile = safePublicPath(decoded);
-      if (!demoFile || !fs.existsSync(/*turbopackIgnore: true*/ demoFile)) {
+      if (!demoFile || !demoStat) {
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
       }
-      if (isVideo && fs.statSync(/*turbopackIgnore: true*/ demoFile).size > MAX_VIDEO_BYTES) {
+      if (isVideo && demoStat.size > MAX_VIDEO_BYTES) {
         return posterPlaceholderResponse();
       }
-    } else {
-      // Restrict WebDAV fetches to PHOTOS_DIR to prevent over-broad reads
-      const photosDir = process.env.PHOTOS_DIR || '/Photos';
-      const normalizedPhotosDir = photosDir.endsWith('/') ? photosDir : photosDir + '/';
-      if (!decoded.startsWith(normalizedPhotosDir) && decoded !== photosDir) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-      }
-      if (isVideo) {
-        const vsize = await statSize(decoded);
-        if (vsize !== null && vsize > MAX_VIDEO_BYTES) {
-          return posterPlaceholderResponse();
-        }
+    } else if (isVideo) {
+      const vsize = await statSize(decoded);
+      if (vsize !== null && vsize > MAX_VIDEO_BYTES) {
+        return posterPlaceholderResponse();
       }
     }
 
@@ -510,13 +532,13 @@ export async function GET(request: NextRequest) {
     }
 
     // ── 5. Local disk cache (sync, fast) ────────────────────────────────────
-    writeTmpCache(decoded, size, result);
+    writeTmpCache(decoded, size, sourceMtime, result);
 
     // ── 6. .thumbs-v2/ (fire-and-forget — never blocks the response) ────────
     if (isDemo) {
-      writeLocalThumb(decoded, size, result);
+      writeLocalThumb(decoded, size, sourceMtime, result);
     } else {
-      writeDavThumb(decoded, size, result).catch(() => {});
+      writeDavThumb(decoded, size, sourceMtime, result).catch(() => {});
     }
 
     return respond(result, 'MISS');

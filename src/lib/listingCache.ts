@@ -28,16 +28,36 @@ export interface CachedListing<T> {
 // produce one PROPFIND, not ten.
 const inflight = new Map<string, Promise<Entry<unknown>>>();
 
+// In-memory copy of the on-disk entries. /api/images reads the listing once per
+// thumbnail request to key its cache by the source mtime (#128), so a cold
+// folder with ~400 photos would otherwise JSON.parse the same file hundreds of
+// times per page — measurable CPU on the single-core prod box. Keeping the
+// parsed listing here turns that into a Map lookup. FIFO-capped: the process is
+// long-lived, and this box has ~800 MB total.
+const memo = new Map<string, Entry<unknown>>();
+const MEMO_LIMIT = 100;
+
+function remember<T>(key: string, entry: Entry<T>): void {
+  memo.set(key, entry);
+  if (memo.size > MEMO_LIMIT) {
+    const oldest = memo.keys().next();
+    if (!oldest.done) memo.delete(oldest.value);
+  }
+}
+
 function fileFor(key: string): string {
   const hash = crypto.createHash('sha1').update(key).digest('hex');
   return path.join(LISTING_DIR, `${hash}.json`);
 }
 
 function readEntry<T>(key: string): Entry<T> | null {
+  const cached = memo.get(key) as Entry<T> | undefined;
+  if (cached) return cached;
   try {
     const raw = fs.readFileSync(/*turbopackIgnore: true*/ fileFor(key), 'utf8');
     const parsed = JSON.parse(raw) as Entry<T>;
     if (!parsed || typeof parsed.fetchedAt !== 'number' || !('data' in parsed)) return null;
+    remember(key, parsed);
     return parsed;
   } catch {
     return null;
@@ -51,6 +71,7 @@ async function writeEntry<T>(key: string, entry: Entry<T>): Promise<void> {
   await fsp.writeFile(tmp, JSON.stringify(entry));
   // rename is atomic within one filesystem: a reader never sees a half file.
   await fsp.rename(tmp, target);
+  remember(key, entry);
 }
 
 function refresh<T>(key: string, fetcher: () => Promise<T>): Promise<Entry<T>> {
@@ -87,6 +108,10 @@ export async function getListing<T>(
 }
 
 export function invalidateListing(key: string): void {
+  // The memo would otherwise keep serving the deleted folder's photos until the
+  // next process restart — /api/images would key thumbnails for files that are
+  // no longer there.
+  memo.delete(key);
   try {
     fs.rmSync(/*turbopackIgnore: true*/ fileFor(key), { force: true });
   } catch {
