@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { isAuthRequired, validateAuthCookie } from '@/lib/auth';
-import { getListing } from '@/lib/listingCache';
+import { getPhotoListing } from '@/lib/photoListing';
 import { buildVideoStemMap, isVideoFile, stemOf, videoMimeOf } from '@/lib/videoExt';
 
 interface LocalPhoto {
@@ -116,22 +116,14 @@ export async function GET(request: NextRequest) {
 
       // One PROPFIND, not three: the old preflight listed the root and the
       // target directory before this call listed it again. Listings are cached
-      // for 30s (stale-while-revalidate) - see src/lib/listingCache.ts. A
-      // failed fetch is usually a temporary storage problem (503), except for
-      // permanent 404/403 - see the status mapping in the catch below.
+      // for 30s (stale-while-revalidate) - see src/lib/listingCache.ts, and the
+      // same cache entry is what /api/images uses to key thumbnails by source
+      // mtime (#128): a fresh listing here and a stale one there would make the
+      // page request a URL the server disagrees about. A failed fetch is usually
+      // a temporary storage problem (503), except for permanent 404/403 - see
+      // the status mapping in the catch below.
       try {
-        const { getPhotosFromDirectory } = await import('@/lib/webdav');
-        const listing = await getListing(`webdav:${photosDir}`, async () => {
-          const photos = await getPhotosFromDirectory(photosDir);
-          return photos.map(photo => ({
-            name: photo.name,
-            path: photo.path,
-            size: photo.size,
-            lastModified: photo.lastModified.toISOString(),
-            mimeType: photo.mimeType,
-            videoPath: photo.videoPath,
-          }));
-        });
+        const listing = await getPhotoListing(photosDir);
 
         console.log(`[API] Loaded ${listing.data.length} photos from WebDAV (${listing.state})`);
 

@@ -75,6 +75,8 @@ JSON-файл на папку с тремя списками: `hidden`, `panoram
 _Avoid_: Метаданные, настройки папки
 
 **Со-локационный кэш**:
-Миниатюры в `.thumbs-v2/` рядом с фото в WebDAV (`WEBDAV_COLOCATED_CACHE`).
-URL миниатюр версионирован: `v=4-<mtime>` (см. `src/lib/imageUrl.ts`).
+Миниатюры в `.thumbs-v2/<size>/` рядом с фото в WebDAV (`WEBDAV_COLOCATED_CACHE`).
+Имя файла несёт mtime источника: `<base>.m<mtime>.webp`; локальный `.data`-ключ
+содержит тот же mtime (`-v4`), а URL — `v=4-<mtime>` (см. `src/lib/imageUrl.ts`,
+`src/lib/imageCacheKey.ts`). Иначе заменённое фото отдавалось бы из старого кэша (#128).
 _Avoid_: Серверный кэш

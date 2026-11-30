@@ -3,7 +3,6 @@ import path from 'path';
 import fs from 'fs';
 import fsp from 'fs/promises';
 import os from 'os';
-import crypto from 'crypto';
 import { pipeline } from 'stream/promises';
 import type { Readable } from 'stream';
 import type { WebDAVClient, FileStat } from 'webdav';
@@ -13,7 +12,9 @@ import { isVideoFile, stemOf } from '@/lib/videoExt';
 import { isImageFile } from '@/lib/imageExt';
 import { hasFfmpeg, withFfmpegSlot, extractVideoPosterFromFile, extractVideoPosterBuffer } from '@/lib/ffmpeg';
 import { VIDEO_POSTER_WIDTH } from '@/lib/imagePresets';
-import { IMAGE_CACHE_KEY_VERSION, DEFAULT_COLOCATED_THUMBS_DIR } from '@/lib/cacheVersions';
+import { DEFAULT_COLOCATED_THUMBS_DIR } from '@/lib/cacheVersions';
+import { imageCacheHash, colocatedThumbFileName, photoParentDir } from '@/lib/imageCacheKey';
+import { mtimeFromFileStat } from '@/lib/photoListing';
 import { IMAGE_PRESETS, optimizeImage, thumbExt, isSharpAvailable, type ImageSize } from '@/lib/imageOptimize';
 import { withSharpSlot, SharpQueueFullError } from '@/lib/sharpQueue';
 
@@ -101,44 +102,57 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Check if a thumbnail already exists
+// Thumbnail cache identity — must match /api/images (issue #128)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function tmpCacheExists(photo: string, size: ImageSize): boolean {
-  const hash = crypto.createHash('md5').update(`${photo}-${size}-${IMAGE_CACHE_KEY_VERSION}`).digest('hex');
-  const p = path.join(CACHE_DIR, `${hash}${thumbExt()}`);
-  return fs.existsSync(p);
+/** One source file plus the mtime its cache entries are keyed by. */
+interface PhotoTask {
+  path: string;
+  mtime: number | null;
 }
 
-function writeTmpCache(photo: string, size: ImageSize, buf: Buffer): void {
+function tmpCachePath(photo: string, size: ImageSize, mtimeMs: number | null): string {
+  return path.join(CACHE_DIR, `${imageCacheHash(photo, size, mtimeMs)}${thumbExt()}`);
+}
+
+function tmpCacheExists(photo: string, size: ImageSize, mtimeMs: number | null): boolean {
+  return fs.existsSync(tmpCachePath(photo, size, mtimeMs));
+}
+
+function writeTmpCache(photo: string, size: ImageSize, mtimeMs: number | null, buf: Buffer): void {
   try {
     if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true });
-    const hash = crypto.createHash('md5').update(`${photo}-${size}-${IMAGE_CACHE_KEY_VERSION}`).digest('hex');
-    fs.writeFileSync(path.join(CACHE_DIR, `${hash}${thumbExt()}`), buf);
+    fs.writeFileSync(tmpCachePath(photo, size, mtimeMs), buf);
   } catch {}
 }
 
-function davThumbPaths(photo: string, size: ImageSize) {
-  const slash  = photo.lastIndexOf('/');
-  const parent = slash >= 0 ? (photo.slice(0, slash) || '/') : '/';
-  const fname  = slash >= 0 ? photo.slice(slash + 1) : photo;
-  const dot    = fname.lastIndexOf('.');
-  const base   = dot >= 0 ? fname.slice(0, dot) : fname;
-  const dir    = `${parent}/${THUMBS_SUBDIR}/${size}`;
-  return { dir, file: `${dir}/${base}${thumbExt()}` };
+function davThumbPaths(photo: string, size: ImageSize, mtimeMs: number | null) {
+  const dir = `${photoParentDir(photo)}/${THUMBS_SUBDIR}/${size}`;
+  return { dir, file: `${dir}/${colocatedThumbFileName(photo, mtimeMs, thumbExt())}` };
 }
 
-async function davThumbExists(client: WebDAVClient, photo: string, size: ImageSize): Promise<boolean> {
+async function davThumbExists(
+  client: WebDAVClient,
+  photo: string,
+  size: ImageSize,
+  mtimeMs: number | null,
+): Promise<boolean> {
   try {
-    const { file } = davThumbPaths(photo, size);
+    const { file } = davThumbPaths(photo, size, mtimeMs);
     return await withTimeout(client.exists(file), 5_000, `exists ${file}`);
   } catch { return false; }
 }
 
 const verifiedDirs = new Set<string>();
 
-async function writeDavThumb(client: WebDAVClient, photo: string, size: ImageSize, buf: Buffer): Promise<void> {
-  const { dir, file } = davThumbPaths(photo, size);
+async function writeDavThumb(
+  client: WebDAVClient,
+  photo: string,
+  size: ImageSize,
+  mtimeMs: number | null,
+  buf: Buffer,
+): Promise<void> {
+  const { dir, file } = davThumbPaths(photo, size, mtimeMs);
   const segs = dir.split('/').filter(Boolean);
   let cur = '';
   for (const seg of segs) {
@@ -187,8 +201,10 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
       : photosDir;
 
     // Collect all photo paths by walking subdirectories with Depth:1 requests
-    // (Depth:infinity / { deep: true } is rejected by many WebDAV providers)
-    let photoPaths: string[] = [];
+    // (Depth:infinity / { deep: true } is rejected by many WebDAV providers).
+    // Each task carries the mtime its cache entries must be keyed by (#128);
+    // the listing already returned it, so this costs no extra PROPFIND.
+    let photoPaths: PhotoTask[] = [];
     const visitedDirs: string[] = [];
 
     if (client) {
@@ -205,7 +221,7 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
           return;
         }
         const imagesHere: string[] = []; // basenames, for orphan-video stem matching below
-        const videosHere: string[] = []; // full paths
+        const videosHere: FileStat[] = []; // entries, to keep their mtime
         for (const entry of entries) {
           if (entry.type === 'directory') {
             if (entry.basename.startsWith('.')) continue; // skip .thumbs-v2 and other hidden dirs
@@ -214,10 +230,10 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
             isImageFile(entry.basename) &&
             !entry.filename.split('/').includes(thumbsDirName)
           ) {
-            photoPaths.push(entry.filename);
+            photoPaths.push({ path: entry.filename, mtime: mtimeFromFileStat(entry) });
             imagesHere.push(entry.basename);
           } else if (isVideoFile(entry.basename)) {
-            videosHere.push(entry.filename);
+            videosHere.push(entry);
           }
         }
         // Videos with no companion photo (see src/lib/webdav.ts) are listed
@@ -225,8 +241,9 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
         // thumbnail here too, same as any other photo path.
         const imageStemsHere = new Set(imagesHere.map(stemOf));
         for (const v of videosHere) {
-          const base = v.slice(v.lastIndexOf('/') + 1);
-          if (!imageStemsHere.has(stemOf(base))) photoPaths.push(v);
+          if (!imageStemsHere.has(stemOf(v.basename))) {
+            photoPaths.push({ path: v.filename, mtime: mtimeFromFileStat(v) });
+          }
         }
       };
       await walkDir(startDir);
@@ -242,7 +259,13 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
         photoPaths = allFiles
           .filter(f => isImageFile(f) ||
             (isVideoFile(f) && !imageStemsHere.has(stemOf(f))))
-          .map(f => `${demoPrefix}/${f}`);
+          .map(f => {
+            let mtime: number | null = null;
+            try {
+              mtime = fs.statSync(path.join(/*turbopackIgnore: true*/ demoDir, f)).mtimeMs;
+            } catch {}
+            return { path: `${demoPrefix}/${f}`, mtime };
+          });
       }
     }
 
@@ -254,23 +277,23 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
     const ffmpegOK = await hasFfmpeg();
 
     for (const size of sizes) {
-      for (const photoPath of photoPaths) {
+      for (const task of photoPaths) {
+        const photoPath = task.path;
+        const mtime = task.mtime;
         try {
           // Check if already exists in local disk cache
-          if (tmpCacheExists(photoPath, size)) {
+          if (tmpCacheExists(photoPath, size, mtime)) {
             // Also check WebDAV co-located if enabled
             if (client && WEBDAV_COLOCATED_ENABLED) {
-              const davExists = await davThumbExists(client, photoPath, size);
+              const davExists = await davThumbExists(client, photoPath, size, mtime);
               if (davExists) {
                 status.skipped++;
                 status.done++;
                 continue;
               }
               // DAV thumb missing — read from local cache and upload
-              const hash = crypto.createHash('md5').update(`${photoPath}-${size}-${IMAGE_CACHE_KEY_VERSION}`).digest('hex');
-              const tmpFile = path.join(CACHE_DIR, `${hash}${thumbExt()}`);
-              const cached = fs.readFileSync(tmpFile);
-              await writeDavThumb(client, photoPath, size, cached);
+              const cached = fs.readFileSync(tmpCachePath(photoPath, size, mtime));
+              await writeDavThumb(client, photoPath, size, mtime, cached);
               status.done++;
               status.lastPhoto = `${path.basename(photoPath)} [${size}] → DAV`;
               continue;
@@ -282,7 +305,7 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
 
           // Check WebDAV co-located cache
           if (client && WEBDAV_COLOCATED_ENABLED) {
-            const davExists = await davThumbExists(client, photoPath, size);
+            const davExists = await davThumbExists(client, photoPath, size, mtime);
             if (davExists) {
               status.skipped++;
               status.done++;
@@ -334,11 +357,11 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
           const result = await withSharpSlot(() => optimizeImage(original, size, { log: false }));
 
           // Save to local disk cache
-          writeTmpCache(photoPath, size, result);
+          writeTmpCache(photoPath, size, mtime, result);
 
           // Save to WebDAV co-located
           if (client && WEBDAV_COLOCATED_ENABLED) {
-            await writeDavThumb(client, photoPath, size, result);
+            await writeDavThumb(client, photoPath, size, mtime, result);
           }
 
           status.done++;
@@ -362,15 +385,20 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
     }
 
     // ── Cleanup orphaned thumbnails ──────────────────────────────────────────
+    //
+    // Orphans include entries for older mtimestamps: a replaced photo keeps its
+    // path, so the previous generation's local file and co-located thumbnail are
+    // no longer requested by anyone and only current names are expected here
+    // (#128). The local sweep is also what eventually removes the "mtime
+    // unknown" slots written while storage was unreachable.
 
     // Local disk cache: only for full (non-scoped) generation
     if (!scopePath && photoPaths.length > 0) {
       try {
         const expectedFiles = new Set<string>();
-        for (const pp of photoPaths) {
+        for (const task of photoPaths) {
           for (const sz of ALL_SIZES) {
-            const hash = crypto.createHash('md5').update(`${pp}-${sz}-${IMAGE_CACHE_KEY_VERSION}`).digest('hex');
-            expectedFiles.add(`${hash}${thumbExt()}`);
+            expectedFiles.add(`${imageCacheHash(task.path, sz, task.mtime)}${thumbExt()}`);
           }
         }
         const cacheEntries = fs.readdirSync(CACHE_DIR, { withFileTypes: true });
@@ -393,21 +421,18 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
       }
     }
 
-    // WebDAV .thumbs-v2 cleanup: remove thumbs for photos that no longer exist
+    // WebDAV .thumbs-v2 cleanup: remove thumbs for photos that no longer exist,
+    // and old-mtime copies of files that were replaced in place.
     if (client && WEBDAV_COLOCATED_ENABLED && visitedDirs.length > 0) {
-      const photoBasenames = new Map<string, Set<string>>();
-      for (const pp of photoPaths) {
-        const slash = pp.lastIndexOf('/');
-        const dir = slash >= 0 ? (pp.slice(0, slash) || '/') : '/';
-        const fname = slash >= 0 ? pp.slice(slash + 1) : pp;
-        const dot = fname.lastIndexOf('.');
-        const base = dot >= 0 ? fname.slice(0, dot) : fname;
-        if (!photoBasenames.has(dir)) photoBasenames.set(dir, new Set());
-        photoBasenames.get(dir)!.add(base);
+      const expectedNames = new Map<string, Set<string>>();
+      for (const task of photoPaths) {
+        const dir = photoParentDir(task.path);
+        if (!expectedNames.has(dir)) expectedNames.set(dir, new Set());
+        expectedNames.get(dir)!.add(colocatedThumbFileName(task.path, task.mtime, thumbExt()));
       }
 
       for (const dir of visitedDirs) {
-        const validBases = photoBasenames.get(dir) ?? new Set();
+        const validNames = expectedNames.get(dir) ?? new Set<string>();
         for (const size of ALL_SIZES) {
           const thumbDir = `${dir}/${thumbsDirName}/${size}`;
           let thumbEntries: FileStat[];
@@ -421,9 +446,7 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
           }
           for (const te of thumbEntries) {
             if (te.type !== 'file') continue;
-            const tDot = te.basename.lastIndexOf('.');
-            const tBase = tDot >= 0 ? te.basename.slice(0, tDot) : te.basename;
-            if (validBases.has(tBase)) continue;
+            if (validNames.has(te.basename)) continue;
             try {
               await client.deleteFile(te.filename);
               status.cleaned++;

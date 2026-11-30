@@ -61,6 +61,8 @@ const fullImageUrl = `/api/images?path=${encodeURIComponent(currentPhoto.path)}&
 ### Уровень 1 — Co-located кэш (рядом с оригиналами, постоянный)
 
 Миниатюры сохраняются в папку `.thumbs-v2/{size}/` **в той же директории**, что и оригинальные фото.
+Имя файла содержит mtime источника (`.m<mtime>` до расширения): заменённое фото с тем же
+именем не отдаётся из старой копии, а батч-очистка удаляет файлы устаревших mtime (#128).
 Старые папки `.thumbs/` — legacy: код их больше не читает и не пишет, удалять вручную.
 
 **Для WebDAV фото** (сохраняется прямо на сервере WebDAV):
@@ -71,10 +73,10 @@ const fullImageUrl = `/api/images?path=${encodeURIComponent(currentPhoto.path)}&
     img002.jpg
     .thumbs-v2/
       thumbnail/
-        img001.webp
-        img002.webp
+        img001.m1732820000000.webp
+        img002.m1732824000000.webp
       medium/
-        img001.webp
+        img001.m1732820000000.webp
 ```
 
 Если WebDAV сервер **не поддерживает запись** (read-only), система автоматически переключается на уровень 2.
@@ -84,7 +86,7 @@ const fullImageUrl = `/api/images?path=${encodeURIComponent(currentPhoto.path)}&
 Используется как резервный вариант и для ускорения доступа внутри сессии сервера:
 ```
 /tmp/photo-gallery-cache/
-  {md5hash}.webp    # ← имя файла = md5(path+size)
+  {md5hash}.webp    # ← имя файла = md5(path+size+mtime, ключ -v4)
 ```
 
 ### Порядок поиска при запросе изображения

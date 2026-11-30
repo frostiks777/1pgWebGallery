@@ -3,9 +3,10 @@ import { isAuthRequired, validateAuthCookie } from '@/lib/auth';
 import { invalidateListing } from '@/lib/listingCache';
 import fs from 'fs';
 import path from 'path';
-import crypto from 'crypto';
-import type { WebDAVClient } from 'webdav';
-import { IMAGE_CACHE_KEY_VERSION, DEFAULT_COLOCATED_THUMBS_DIR } from '@/lib/cacheVersions';
+import type { FileStat, WebDAVClient } from 'webdav';
+import { DEFAULT_COLOCATED_THUMBS_DIR } from '@/lib/cacheVersions';
+import { imageCacheHash, colocatedThumbFileName, photoParentDir } from '@/lib/imageCacheKey';
+import { mtimeFromFileStat } from '@/lib/photoListing';
 
 const CACHE_DIR = process.env.CACHE_DIR || path.join(process.cwd(), '.data');
 const THUMBS_SUBDIR = process.env.COLOCATED_THUMBS_DIR || DEFAULT_COLOCATED_THUMBS_DIR;
@@ -35,23 +36,36 @@ function dav(): WebDAVClient | null {
   } catch { return null; }
 }
 
-function localCachePath(photo: string, size: ImageSize): string {
-  const hash = crypto.createHash('md5').update(`${photo}-${size}-${IMAGE_CACHE_KEY_VERSION}`).digest('hex');
-  return path.join(/*turbopackIgnore: true*/ CACHE_DIR, `${hash}${thumbExt()}`);
+function localCachePath(photo: string, size: ImageSize, mtimeMs: number | null): string {
+  return path.join(/*turbopackIgnore: true*/ CACHE_DIR, `${imageCacheHash(photo, size, mtimeMs)}${thumbExt()}`);
 }
 
-function davThumbPath(photo: string, size: ImageSize): string {
-  const slash = photo.lastIndexOf('/');
-  const parent = slash >= 0 ? (photo.slice(0, slash) || '/') : '/';
-  const fname = slash >= 0 ? photo.slice(slash + 1) : photo;
-  const dot = fname.lastIndexOf('.');
-  const base = dot >= 0 ? fname.slice(0, dot) : fname;
-  return `${parent}/${THUMBS_SUBDIR}/${size}/${base}${thumbExt()}`;
+function davThumbPath(photo: string, size: ImageSize, mtimeMs: number | null): string {
+  return `${photoParentDir(photo)}/${THUMBS_SUBDIR}/${size}/${colocatedThumbFileName(photo, mtimeMs, thumbExt())}`;
 }
 
 async function deleteOne(photoPath: string): Promise<{ path: string; ok: boolean; error?: string }> {
   const client = dav();
   const errors: string[] = [];
+
+  // Resolve the source mtime BEFORE deleting the original: cache entries are
+  // keyed by it (#128), and once the file is gone there is nothing left to ask.
+  // A failed stat only costs the cache cleanup below, never the delete itself;
+  // the batch job's orphan sweep picks up whatever is left behind.
+  let mtime: number | null = null;
+  if (client) {
+    try {
+      const stat = await client.stat(photoPath);
+      mtime = mtimeFromFileStat(('data' in stat ? stat.data : stat) as FileStat);
+    } catch {}
+  } else {
+    try {
+      const publicRoot = path.join(/*turbopackIgnore: true*/ process.cwd(), 'public');
+      const segs = photoPath.split('/').filter(s => s.length > 0 && s !== '..' && s !== '.');
+      const fp = path.join(publicRoot, ...segs);
+      if (fp.startsWith(publicRoot + path.sep)) mtime = fs.statSync(fp).mtimeMs;
+    } catch {}
+  }
 
   // 1. Delete original from WebDAV
   if (client) {
@@ -65,7 +79,7 @@ async function deleteOne(photoPath: string): Promise<{ path: string; ok: boolean
   // 2. Delete local cache thumbnails
   for (const size of ALL_SIZES) {
     try {
-      const p = localCachePath(photoPath, size);
+      const p = localCachePath(photoPath, size, mtime);
       if (fs.existsSync(/*turbopackIgnore: true*/ p)) fs.unlinkSync(/*turbopackIgnore: true*/ p);
     } catch {}
   }
@@ -74,7 +88,7 @@ async function deleteOne(photoPath: string): Promise<{ path: string; ok: boolean
   if (client && WEBDAV_COLOCATED_ENABLED) {
     for (const size of ALL_SIZES) {
       try {
-        await client.deleteFile(davThumbPath(photoPath, size));
+        await client.deleteFile(davThumbPath(photoPath, size, mtime));
       } catch {}
     }
   }

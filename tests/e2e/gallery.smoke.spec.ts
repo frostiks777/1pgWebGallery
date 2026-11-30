@@ -63,7 +63,7 @@ test.describe('gallery smoke', () => {
     await expect(page.getByLabel('Закрыть')).toBeHidden();
   });
 
-  test('serves the 450px thumbnail preset from the v3 cache key', async ({ request }) => {
+  test('serves the 450px thumbnail preset from the v4 cache key', async ({ request }) => {
     // The preset is a server-side behaviour, so fetch it directly instead of
     // measuring the rendered card: the grid's CSS size says nothing about the
     // bytes sharp produced. Before the preset/cache-key change this returns an
