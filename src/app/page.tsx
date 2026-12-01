@@ -160,9 +160,18 @@ function createStoredStore<T extends string>(opts: {
 // Stable identity so `useMemo` dependents don't churn on every render.
 const NO_COVERS: string[] = [];
 
+// #143: /api/focus accepts at most 200 paths per request, and a cold thumbnail
+// cache cannot answer on the first pass — one retry after the tiles have had
+// time to request their thumbnails fills the rest.
+const FOCUS_BATCH_SIZE = 200;
+const FOCUS_RETRY_DELAY_MS = 4_000;
+
 export default function GalleryPage() {
   // The unsorted folder listing straight from the API.
   const [originalPhotos, setOriginalPhotos] = useState<Photo[]>([]);
+  // #143: per-photo crop focus, merged into `visiblePhotos` below. Separate
+  // state so a late focus answer re-renders tiles without touching the listing.
+  const [photoFocus, setPhotoFocus] = useState<Record<string, [number, number]>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'demo' | 'webdav'>('demo');
@@ -527,6 +536,74 @@ export default function GalleryPage() {
     fetchPhotos('');
   }, [fetchFolders, fetchPhotos]);
 
+  // #143: crop focus is fetched in the background and only ever changes
+  // `object-position`, so tiles render exactly as #142 immediately and sharpen
+  // later without a layout shift. The retry pass exists because a cold
+  // thumbnail cache has nothing to derive a focus from on the first ask:
+  // /api/images writes it while the tiles' thumbnails are being generated.
+  useEffect(() => {
+    const paths = originalPhotos.map((photo) => photo.path);
+    if (paths.length === 0) {
+      setPhotoFocus({});
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const fetchFocus = async (chunk: string[]): Promise<Record<string, [number, number]>> => {
+      const res = await fetch('/api/focus', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths: chunk }),
+        signal: controller.signal,
+      });
+      if (!res.ok) return {};
+      const data = (await res.json()) as { points?: Record<string, [number, number]> };
+      return data.points ?? {};
+    };
+
+    const fetchAll = async (subset: string[]): Promise<Record<string, [number, number]>> => {
+      const points: Record<string, [number, number]> = {};
+      for (let i = 0; i < subset.length; i += FOCUS_BATCH_SIZE) {
+        Object.assign(points, await fetchFocus(subset.slice(i, i + FOCUS_BATCH_SIZE)));
+      }
+      return points;
+    };
+
+    void (async () => {
+      try {
+        const first = await fetchAll(paths);
+        if (cancelled) return;
+        setPhotoFocus(first);
+
+        const missing = paths.filter((path) => !first[path]);
+        if (missing.length === 0) return;
+        retryTimer = setTimeout(async () => {
+          if (cancelled) return;
+          try {
+            const late = await fetchAll(missing);
+            if (!cancelled && Object.keys(late).length > 0) {
+              setPhotoFocus((prev) => ({ ...prev, ...late }));
+            }
+          } catch {
+            // Folder changed mid-retry — the first pass is enough.
+          }
+        }, FOCUS_RETRY_DELAY_MS);
+      } catch {
+        // Abort on folder switch is the common case; a failed batch keeps every
+        // tile on the #142 default, which is also what a photo without focus uses.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [originalPhotos]);
+
   const handleAuthSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthLoading(true);
@@ -729,11 +806,16 @@ export default function GalleryPage() {
     }
   }, [currentPath, coverPaths, MAX_COVERS]);
 
-  // Photos visible to the user (hidden ones filtered out)
-  const visiblePhotos = useMemo(
-    () => photos.filter((p) => !hiddenPaths.includes(p.path)),
-    [photos, hiddenPaths],
-  );
+  // Photos visible to the user (hidden ones filtered out), with the #143 crop
+  // focus merged in so layouts and the lightbox read it straight off the photo.
+  const visiblePhotos = useMemo(() => {
+    const shown = photos.filter((p) => !hiddenPaths.includes(p.path));
+    if (Object.keys(photoFocus).length === 0) return shown;
+    return shown.map((p) => {
+      const focus = photoFocus[p.path];
+      return focus ? { ...p, focus } : p;
+    });
+  }, [photos, hiddenPaths, photoFocus]);
 
   // Hidden photos that belong to the currently displayed folder only
   const hiddenInCurrentFolder = useMemo(

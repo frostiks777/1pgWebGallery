@@ -36,6 +36,16 @@ export function isSharpAvailable(): boolean {
   return sharpLib !== null;
 }
 
+/**
+ * The initialised sharp module (or null when it failed to load). Exported so
+ * other modules reuse the one configured instance (`concurrency(1)`,
+ * `cache({ memory: 0 })`) instead of requiring sharp themselves — those are
+ * process-global settings, and a second require without them would undo them.
+ */
+export function sharpInstance(): typeof import('sharp') | null {
+  return sharpLib;
+}
+
 /** `.webp` when sharp is usable, the original extension otherwise. */
 export function thumbExt(): string {
   return sharpLib ? '.webp' : '.jpg';
