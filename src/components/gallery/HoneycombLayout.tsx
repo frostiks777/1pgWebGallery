@@ -4,6 +4,7 @@ import { useMemo, useEffect, useState } from 'react';
 import { Photo } from './types';
 import { EyeOff, Trash2, RectangleHorizontal, Star } from 'lucide-react';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
+import { thumbFocusStyle } from '@/lib/thumbFocus';
 
 interface HoneycombLayoutProps {
   photos: Photo[];
@@ -91,6 +92,7 @@ export function HoneycombLayout({
                 // Decorative: the tile is a named button; the file name is in
                 // its aria-label already.
                 alt=""
+                style={thumbFocusStyle(photo)}
                 className="obs-thumb-crop h-full w-full object-cover bg-black"
                 loading="lazy"
               />

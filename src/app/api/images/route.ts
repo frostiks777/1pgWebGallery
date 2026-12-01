@@ -11,7 +11,9 @@ import { isAuthRequired, validateAuthCookie } from '@/lib/auth';
 import { isVideoFile } from '@/lib/videoExt';
 import { VIDEO_POSTER_WIDTH } from '@/lib/imagePresets';
 import { DEFAULT_COLOCATED_THUMBS_DIR } from '@/lib/cacheVersions';
-import { imageCacheHash, colocatedThumbFileName, photoParentDir } from '@/lib/imageCacheKey';
+import { colocatedThumbFileName, photoParentDir } from '@/lib/imageCacheKey';
+import { readTmpThumb, writeTmpThumb } from '@/lib/localThumbCache';
+import { computeFocusFromThumbnail, writeFocusPoint, type FocusPoint } from '@/lib/focus';
 import { findPhotoMtime } from '@/lib/photoListing';
 import { IMAGE_PRESETS, optimizeImage, thumbExt, isSharpAvailable, fmtBytes, type ImageSize } from '@/lib/imageOptimize';
 import { withSharpSlot, SharpQueueFullError } from '@/lib/sharpQueue';
@@ -102,28 +104,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 // ─────────────────────────────────────────────────────────────────────────────
 // Local disk cache
 // ─────────────────────────────────────────────────────────────────────────────
-
-function tmpPath(photo: string, size: ImageSize, mtimeMs: number | null): string {
-  return path.join(CACHE_DIR, `${imageCacheHash(photo, size, mtimeMs)}${thumbExt()}`);
-}
-
-function readTmpCache(photo: string, size: ImageSize, mtimeMs: number | null): Buffer | null {
-  try {
-    const p = tmpPath(photo, size, mtimeMs);
-    if (!fs.existsSync(p)) return null;
-    if (Date.now() - fs.statSync(p).mtimeMs > 30 * 86400_000) {
-      try { fs.unlinkSync(p); } catch {} return null;
-    }
-    return fs.readFileSync(p);
-  } catch { return null; }
-}
-
-function writeTmpCache(photo: string, size: ImageSize, mtimeMs: number | null, buf: Buffer): void {
-  try {
-    if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true });
-    fs.writeFileSync(tmpPath(photo, size, mtimeMs), buf);
-  } catch {}
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Co-located .thumbs-v2/ — LOCAL demo photos
@@ -406,7 +386,7 @@ export async function GET(request: NextRequest) {
     }
 
     // ── 1. Local disk cache ────────────────────────────────────────────────
-    const tmpHit = readTmpCache(decoded, size, sourceMtime);
+    const tmpHit = readTmpThumb(CACHE_DIR, decoded, size, sourceMtime);
     if (tmpHit) return respond(tmpHit, 'HIT');
 
     // ── 2. .thumbs-v2/ co-located cache ─────────────────────────────────────
@@ -415,7 +395,7 @@ export async function GET(request: NextRequest) {
       : await readDavThumb(decoded, size, sourceMtime);
 
     if (thumbHit) {
-      writeTmpCache(decoded, size, sourceMtime, thumbHit);
+      writeTmpThumb(CACHE_DIR, decoded, size, sourceMtime, thumbHit);
       return respond(thumbHit, 'HIT-COLOCATED');
     }
 
@@ -513,12 +493,23 @@ export async function GET(request: NextRequest) {
     // poster is already extracted and small (1280 px), so it only needs the
     // encode slot.
     let result: Buffer;
+    let focus: FocusPoint | null = null;
     try {
       result = await withSharpSlot(async () => {
         const original = poster ?? (isDemo
           ? fs.readFileSync(/*turbopackIgnore: true*/ demoFile!)
           : await fetchOriginal(decoded));
-        return optimizeImage(original, size);
+        const optimized = await optimizeImage(original, size);
+        // #143: derive the crop focus from the freshly encoded 450px thumbnail
+        // (a cheap decode of a small buffer), not from the original — the extra
+        // full-resolution decode would double the cost of every first view.
+        // Inside the same sharp slot because that slot is the 1-CPU promise.
+        // Video posters are skipped on purpose: the frame is a generated
+        // placeholder, its content does not carry the owner's framing.
+        if (size === 'thumbnail' && !isVideo) {
+          focus = await computeFocusFromThumbnail(optimized);
+        }
+        return optimized;
       });
     } catch (err) {
       if (err instanceof SharpQueueFullError) {
@@ -532,7 +523,10 @@ export async function GET(request: NextRequest) {
     }
 
     // ── 5. Local disk cache (sync, fast) ────────────────────────────────────
-    writeTmpCache(decoded, size, sourceMtime, result);
+    writeTmpThumb(CACHE_DIR, decoded, size, sourceMtime, result);
+    // Also stores an explicit "no point" marker: without it every folder visit
+    // would make /api/focus re-decode this thumbnail just to answer "none".
+    if (size === 'thumbnail' && !isVideo) writeFocusPoint(CACHE_DIR, decoded, sourceMtime, focus);
 
     // ── 6. .thumbs-v2/ (fire-and-forget — never blocks the response) ────────
     if (isDemo) {

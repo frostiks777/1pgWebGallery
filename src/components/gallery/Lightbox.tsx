@@ -19,6 +19,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
 import { useRetryingImage } from './useRetryingImage';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
+import { thumbFocusStyle } from '@/lib/thumbFocus';
 
 interface LightboxProps {
   photos: Photo[];
@@ -474,6 +475,7 @@ function LightboxContent({
               <img
                 src={buildImageUrl(photo.path, 'thumbnail', photo.lastModified)}
                 alt=""
+                style={thumbFocusStyle(photo)}
                 className="obs-thumb-crop h-full w-full object-cover"
                 loading="lazy"
                 fetchPriority="low"

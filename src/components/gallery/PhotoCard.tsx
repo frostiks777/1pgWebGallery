@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
 import { useRetryingImage } from './useRetryingImage';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
+import { thumbFocusStyle } from '@/lib/thumbFocus';
 
 // Hover must "commit" for this long before we bother fetching a trailer —
 // avoids firing a request (and, on first view, an ffmpeg generation job)
@@ -176,6 +177,7 @@ export const PhotoCard = memo(function PhotoCard({
             // repeats the same file name, so an alt here only makes a screen
             // reader say the name twice (Lighthouse: image-redundant-alt).
             alt=""
+            style={thumbFocusStyle(photo)}
             className={cn(
               'obs-thumb-crop absolute inset-0 h-full w-full object-cover transition-opacity duration-300',
               isLoading ? 'opacity-0' : 'opacity-100',

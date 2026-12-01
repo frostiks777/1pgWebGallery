@@ -6,6 +6,12 @@ export interface Photo {
   mimeType: string;
   /** Path to a companion video (same filename stem) if one was found alongside this photo. Powers the hover/open trailer preview. */
   videoPath?: string;
+  /**
+   * Client-side derived crop focus for grid tiles (0..1 per axis), merged in
+   * from /api/focus (#143). Absent = fall back to the static `--thumb-focus`
+   * shift from #142.
+   */
+  focus?: [number, number];
 }
 
 export type CollageLayout = 

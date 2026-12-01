@@ -5,6 +5,7 @@ import { Photo } from './types';
 import { EyeOff, Trash2, RectangleHorizontal, Star } from 'lucide-react';
 import { useRetryingImage } from './useRetryingImage';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
+import { thumbFocusStyle } from '@/lib/thumbFocus';
 
 interface AlbumLayoutProps {
   photos: Photo[];
@@ -111,6 +112,7 @@ function AlbumCard({
                 // Decorative: the card carries the accessible name and the
                 // caption below repeats the file name.
                 alt=""
+                style={thumbFocusStyle(photo)}
                 className={`obs-thumb-crop w-full h-full object-cover transition-all duration-500 group-hover:scale-[1.03] ${
                   isLoading ? 'opacity-0' : 'opacity-100'
                 }`}
