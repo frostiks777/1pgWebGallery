@@ -8,7 +8,7 @@
 //   node scripts/lighthouse-summary.mjs audit-report
 //
 // Пороги находятся рядом с числами в отчёте: агент читает сводку и по ним решает,
-// что вообще заводить в issue.
+// что вообще заводить в issue. SEO в порогах нет — см. EXCLUDED ниже.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -17,7 +17,17 @@ export const THRESHOLDS = {
   performance: 70,
   accessibility: 90,
   'best-practices': 80,
-  seo: 80,
+};
+
+// SEO не оценивается, хотя балл печатается справочно. Галерея приватная и
+// намеренно закрыта от индексации (`robots: noindex` в src/app/layout.tsx,
+// `X-Robots-Tag` в next.config.ts, `Disallow: /` в public/robots.txt), поэтому
+// Lighthouse всегда ставит 0 за «Page is blocked from indexing» и итоговые
+// 66/100. С порогом 80 это на каждом прогоне давало «ниже порога» и повторный
+// issue (#87, #93) — ложная находка. Строка причины остаётся в summary.md,
+// чтобы следующий агент не «починил» noindex.
+export const EXCLUDED = {
+  seo: 'намеренный noindex — галерея приватная',
 };
 
 const CATEGORY_LABELS = {
@@ -61,6 +71,17 @@ export function buildSummary(report, url) {
     return `| ${CATEGORY_LABELS[id]} | ${score ?? 'n/a'} | ${threshold} | ${verdict} |`;
   });
 
+  // Исключённые категории печатаются справочно: балл виден, вердикта нет.
+  const excludedScores = {};
+  const excludedRows = Object.entries(EXCLUDED).map(([id]) => {
+    const score = scoreOf(categories[id]);
+    excludedScores[id] = score;
+    return `| ${CATEGORY_LABELS[id]} | ${score ?? 'n/a'} | — | ➖ не оценивается |`;
+  });
+  const excludedNotes = Object.entries(EXCLUDED).map(
+    ([id, reason]) => `${CATEGORY_LABELS[id]} не оценивается: ${reason} (#93).`,
+  );
+
   // Ниже порога — это и есть кандидаты в issue; «всё остальное» — микрооптимизации.
   const failing = audits
     .filter((audit) => audit?.score !== null && audit?.score !== undefined && audit.score < 0.9)
@@ -85,6 +106,9 @@ export function buildSummary(report, url) {
     '| Категория | Балл | Порог | Итог |',
     '|---|---|---|---|',
     ...rows,
+    ...excludedRows,
+    '',
+    ...excludedNotes,
     '',
     belowThreshold.length > 0
       ? `## Ниже порога: ${belowThreshold.join(', ')} — это то, из чего заводится issue`
@@ -104,7 +128,9 @@ export function buildSummary(report, url) {
       url: url ?? report?.finalDisplayedUrl ?? null,
       at: new Date().toISOString(),
       scores,
+      excludedScores,
       thresholds: THRESHOLDS,
+      excluded: EXCLUDED,
       belowThreshold,
       failing,
     },
