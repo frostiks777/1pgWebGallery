@@ -113,8 +113,9 @@ run it on Andrew's laptop" note was wrong twice over:
 
 **The flake is not fully gone.** On a cold machine the first run still fails now and then:
 15 s is much better than 5 s but not always enough, and the underlying slowness of that
-first run is undiagnosed (#13). Treat a step-4 flake as an open question to investigate,
-not as a number to raise again.
+first run is still undiagnosed. `#13` is closed (root cause fixed; the CI decision is
+recorded in `.github/workflows/ci.yml` and ADR-0003) and no longer tracks this: treat a step-4
+flake as a known limitation to note, not as a number to raise again.
 
 Two operational notes:
 
