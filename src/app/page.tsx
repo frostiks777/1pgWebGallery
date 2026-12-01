@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import dynamic from 'next/dynamic';
 import {
   RefreshCw,
   ImageOff,
@@ -15,23 +15,29 @@ import { Card, CardContent } from '@/components/ui/card';
 import {
   TooltipProvider,
 } from '@/components/ui/tooltip';
+import { MasonryLayout } from '@/components/gallery/MasonryLayout';
 import {
-  MasonryLayout,
-  BentoLayout,
-  HoneycombLayout,
-  WaveLayout,
-  MinimalismLayout,
-  AlbumLayout,
-  Lightbox,
-  Photo,
-  CollageLayout,
   GalleryChrome,
   GalleryCountRow,
   GalleryFooter,
-  type GallerySortOption,
+  type SortOption as GallerySortOption,
   type WebDavIndicator,
-} from '@/components/gallery';
+} from '@/components/gallery/GalleryChrome';
+import type { Photo, CollageLayout } from '@/components/gallery/types';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
+
+// #219 (#119): `masonry` is the SSR/default layout, so it stays eager to avoid
+// an extra network hop and layout shift on first paint. The other five layouts
+// and the closed Lightbox (@radix-ui/react-dialog) were ~60% of the initial app
+// chunk despite never running on initial `/` load; importing each module
+// directly (bypassing `@/components/gallery`) lets Turbopack emit separate
+// async chunks.
+const BentoLayout = dynamic(() => import('@/components/gallery/BentoLayout').then((m) => m.BentoLayout));
+const HoneycombLayout = dynamic(() => import('@/components/gallery/HoneycombLayout').then((m) => m.HoneycombLayout));
+const WaveLayout = dynamic(() => import('@/components/gallery/WaveLayout').then((m) => m.WaveLayout));
+const MinimalismLayout = dynamic(() => import('@/components/gallery/MinimalismLayout').then((m) => m.MinimalismLayout));
+const AlbumLayout = dynamic(() => import('@/components/gallery/AlbumLayout').then((m) => m.AlbumLayout));
+const Lightbox = dynamic(() => import('@/components/gallery/Lightbox').then((m) => m.Lightbox), { ssr: false });
 
 type SortOption = GallerySortOption;
 
@@ -942,12 +948,13 @@ export default function GalleryPage() {
                       // Covers come from dir-meta as paths only, so there is no
                       // mtime to put in the URL; v=4 still invalidates the preset.
                       return (
-                        <motion.button
+                        <button
                           key={folder.path}
+                          type="button"
                           onClick={() => navigateInto(folder)}
-                          whileHover={preferReducedMotion ? undefined : { scale: 1.03 }}
-                          whileTap={preferReducedMotion ? undefined : { scale: 0.97 }}
-                          className="group flex flex-col items-center gap-2 p-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--bg-elev)]/80 hover:border-[var(--amber-border)] hover:shadow-[var(--shadow-card)] transition-all text-left"
+                          className={`group flex flex-col items-center gap-2 p-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--bg-elev)]/80 hover:border-[var(--amber-border)] hover:shadow-[var(--shadow-card)] transition-all text-left ${
+                            preferReducedMotion ? '' : 'hover:scale-[1.03] active:scale-[0.97]'
+                          }`}
                         >
                           {previews.length === 0 ? (
                             <Folder className="h-10 w-10 text-amber-400 group-hover:text-amber-500 transition-colors my-2" />
@@ -1000,7 +1007,7 @@ export default function GalleryPage() {
                           <span className="text-xs font-medium text-[var(--fg)] text-center leading-snug line-clamp-2 w-full">
                             {folder.name}
                           </span>
-                        </motion.button>
+                        </button>
                       );
                     })}
                   </div>
@@ -1012,15 +1019,15 @@ export default function GalleryPage() {
           {/* Loading state */}
           {isLoading && (
             <div className="flex flex-col items-center justify-center min-h-[30vh]">
-              <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center gap-3">
+              <div className="flex flex-col items-center gap-3">
                 <Loader2 className="h-10 w-10 text-[var(--amber)] animate-spin" />
                 <p className="text-[var(--obs-muted)] font-mono text-sm">Loading photos...</p>
-              </motion.div>
+              </div>
             </div>
           )}
 
           {!isLoading && error && (
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-center min-h-[30vh]">
+            <div className={`flex items-center justify-center min-h-[30vh] ${preferReducedMotion ? '' : 'gallery-layout-enter'}`}>
               <Card className="max-w-md w-full bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm border-red-200 dark:border-red-900">
                 <CardContent className="pt-6">
                   <div className="flex items-start gap-4">
@@ -1037,11 +1044,11 @@ export default function GalleryPage() {
                   </div>
                 </CardContent>
               </Card>
-            </motion.div>
+            </div>
           )}
 
           {!isLoading && !isFoldersLoading && !error && visiblePhotos.length === 0 && folders.length === 0 && (
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-center min-h-[30vh]">
+            <div className={`flex items-center justify-center min-h-[30vh] ${preferReducedMotion ? '' : 'gallery-layout-enter'}`}>
               <Card className="max-w-sm w-full bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
                 <CardContent className="pt-6 text-center">
                   <ImageOff className="h-12 w-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
@@ -1049,60 +1056,47 @@ export default function GalleryPage() {
                   <p className="text-sm text-slate-500 dark:text-slate-400">No photos or subfolders found here.</p>
                 </CardContent>
               </Card>
-            </motion.div>
+            </div>
           )}
 
           {!isLoading && !error && visiblePhotos.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: preferReducedMotion ? 0 : 0.3 }}
+            <div
+              key={layout}
+              className={preferReducedMotion ? '' : 'gallery-layout-enter'}
             >
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={layout}
-                  initial={preferReducedMotion ? false : { opacity: 0, y: 10 }}
-                  animate={preferReducedMotion ? false : { opacity: 1, y: 0 }}
-                  exit={preferReducedMotion ? undefined : { opacity: 0, y: -10 }}
-                  transition={{ duration: preferReducedMotion ? 0 : 0.15 }}
-                  className={preferReducedMotion ? '' : 'gallery-layout-enter'}
-                >
-                  <div className="gallery-grid-shell">{renderLayout}</div>
-                </motion.div>
-              </AnimatePresence>
-            </motion.div>
+              <div className="gallery-grid-shell">{renderLayout}</div>
+            </div>
           )}
         </main>
 
         <GalleryFooter />
 
-        <Lightbox
-          photos={visiblePhotos}
-          currentIndex={currentPhotoIndex}
-          isOpen={lightboxOpen}
-          onClose={() => setLightboxOpen(false)}
-          onHidePhoto={handleHidePhoto}
-          onDeletePhoto={handleDeletePhoto}
-          coverPaths={coverPaths}
-          onToggleCover={handleToggleCover}
-        />
+        {lightboxOpen && (
+          <Lightbox
+            photos={visiblePhotos}
+            currentIndex={currentPhotoIndex}
+            isOpen={lightboxOpen}
+            onClose={() => setLightboxOpen(false)}
+            onHidePhoto={handleHidePhoto}
+            onDeletePhoto={handleDeletePhoto}
+            coverPaths={coverPaths}
+            onToggleCover={handleToggleCover}
+          />
+        )}
 
         {/* Scroll to top button */}
-        <AnimatePresence>
-          {showScrollTop && (
-            <motion.button
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.2 }}
-              onClick={scrollToTop}
-              className="fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full border border-[var(--amber-border)] bg-[var(--amber-tint)] text-[var(--amber)] shadow-lg backdrop-blur-sm hover:bg-[rgba(230,168,90,0.2)] transition-colors flex items-center justify-center"
-              aria-label="Прокрутить вверх"
-            >
-              <ChevronUp className="h-5 w-5" />
-            </motion.button>
-          )}
-        </AnimatePresence>
+        {showScrollTop && (
+          <button
+            type="button"
+            onClick={scrollToTop}
+            className={`fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full border border-[var(--amber-border)] bg-[var(--amber-tint)] text-[var(--amber)] shadow-lg backdrop-blur-sm hover:bg-[rgba(230,168,90,0.2)] transition-colors flex items-center justify-center ${
+              preferReducedMotion ? '' : 'gallery-layout-enter'
+            }`}
+            aria-label="Прокрутить вверх"
+          >
+            <ChevronUp className="h-5 w-5" />
+          </button>
+        )}
       </div>
     </TooltipProvider>
   );
