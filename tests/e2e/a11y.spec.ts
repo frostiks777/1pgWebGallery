@@ -158,6 +158,41 @@ test.describe('accessibility (#148)', () => {
     expect(problems).toEqual([]);
   });
 
+  test('every layout keeps its controls clickable above the card target (#178)', async ({ page }) => {
+    // The transparent card button covers the whole tile, so the control layer
+    // has to paint above it. In AlbumLayout the controls used to sit inside a
+    // child that gets a `transform` on hover — a stacking context — and the
+    // card button swallowed their clicks (the lightbox opened instead).
+    await page.route('**/api/hidden**', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ json: { success: true } })
+        : route.continue(),
+    );
+    await page.goto('/');
+    await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+
+    const problems: string[] = [];
+    for (let index = 0; index < LAYOUT_COUNT; index += 1) {
+      await switchLayout(page, index);
+      const thumbs = page.locator('main img.obs-thumb-crop');
+      const before = await thumbs.count();
+
+      // Hovering the card shows the control layer; the card's accessible name
+      // is lower-case "открыть фото" in some layouts and capitalised in others.
+      await page.getByLabel(/открыть фото/i).first().hover();
+      await page.getByRole('button', { name: /^Скрыть/ }).first().click();
+
+      if (await page.getByRole('dialog').isVisible().catch(() => false)) {
+        problems.push(`[layout ${index + 1}] клик по «Скрыть» открыл лайтбокс`);
+        await page.keyboard.press('Escape');
+      }
+      await expect
+        .poll(() => thumbs.count(), { timeout: 5_000 })
+        .toBe(before - 1);
+    }
+    expect(problems).toEqual([]);
+  });
+
   test('no visible text renders below 12px', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.obs-photo-card').first()).toBeVisible();
