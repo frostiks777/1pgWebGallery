@@ -138,19 +138,75 @@ function parseRange(rangeHeader: string | null, totalSize: number): { start: num
 }
 
 /**
- * `webdav`'s shipped `createReadStream` is typed as the platform-neutral
- * `ReadableLike` (on/once/emit/pipe/destroy only, so the same types compile for
- * the browser build) — but its node implementation literally returns
- * `new stream.PassThrough()` (node_modules/webdav/dist/node/operations/
- * createStream.js), which IS a `stream.Readable`. Widening the declared type
- * here keeps `Readable.toWeb()` type-safe without changing what runs.
+ * Adapts a node stream into the web stream a `NextResponse` body needs, and
+ * keeps the stream controller safe for the whole life of the response.
  *
- * `Readable.toWeb()` still returns node's own `stream.ReadableStream`, which is
- * a different interface from the DOM `ReadableStream` `NextResponse` wants —
- * hence the `as unknown as ReadableStream` on the *result* below.
+ * Deliberately not `Readable.toWeb()`: on Node 20 that adapter's `data` handler
+ * keeps calling `controller.enqueue()` after the consumer cancelled the web
+ * stream — which is exactly what a hover-preview `<video>` unmounting or a seek
+ * does. Node's controllers throw `ERR_INVALID_STATE` "Controller is already
+ * closed" instead of ignoring the call, and the throw happens inside an event
+ * listener, so it surfaces as `uncaughtException` that this route's try/catch
+ * cannot catch (#59). Owning the adapter lets us drop chunks once cancelled —
+ * and gives us a cancel hook to abort the upstream WebDAV request as well.
  */
-function asNodeReadable(stream: unknown): Readable {
-  return stream as Readable;
+function toCancelSafeWebStream(
+  nodeStream: Readable,
+  onCancel: (reason: unknown) => void,
+): ReadableStream<Uint8Array> {
+  let open = true;
+  let ended = false;
+  let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
+
+  const finish = () => {
+    if (!open) return;
+    open = false;
+    controller?.close();
+  };
+  // Every controller write goes through `open`: close()/enqueue() throw once the
+  // consumer has cancelled, and a throw from an event listener is uncaught.
+  const fail = (err: Error) => {
+    if (!open) return;
+    open = false;
+    controller?.error(err);
+  };
+
+  nodeStream.on('data', (chunk: Buffer) => {
+    // destroy() does not drain what the stream already buffered, so one chunk
+    // can still arrive on the tick after cancel().
+    if (!open || !controller) return;
+    controller.enqueue(chunk);
+    if ((controller.desiredSize ?? 1) <= 0) nodeStream.pause();
+  });
+  nodeStream.once('end', () => {
+    ended = true;
+    finish();
+  });
+  nodeStream.on('error', fail);
+  nodeStream.once('close', () => {
+    // No 'end' and we did not cancel: the WebDAV side dropped mid-video.
+    if (!ended) fail(new Error('upstream video stream closed before end'));
+  });
+
+  return new ReadableStream<Uint8Array>({
+    start(c) {
+      controller = c;
+    },
+    pull() {
+      nodeStream.resume();
+    },
+    cancel(reason) {
+      if (!open) return;
+      open = false;
+      nodeStream.destroy();
+      onCancel(reason);
+    },
+  });
+}
+
+function describeAbortReason(reason: unknown): string {
+  if (reason instanceof Error) return reason.name || 'Error';
+  return reason === undefined ? 'aborted' : String(reason);
 }
 
 export async function GET(request: NextRequest) {
@@ -209,13 +265,27 @@ export async function GET(request: NextRequest) {
     // Transcoded copies are always MP4/H.264; the original keeps its own mime.
     const contentType = transcode ? 'video/mp4' : videoMimeOf(decoded);
     const range = parseRange(request.headers.get('range'), totalSize);
+    // A client cancel must tear the WebDAV request down too, otherwise the
+    // backend keeps pushing a video nobody is watching.
+    const upstream = transcode ? null : new AbortController();
+    const logAbort = (reason: unknown) => {
+      upstream?.abort();
+      const rangeText = range ? ` [${range.start}-${range.end}]` : ' (full GET)';
+      console.info(
+        `[VideoStream] client aborted: ${p}${rangeText}` +
+        `${transcode ? ' (transcoded copy)' : ''} — ${describeAbortReason(reason)}`,
+      );
+    };
 
     if (range) {
       // A transcoded copy is a local file; the original comes from WebDAV.
       const nodeStream = transcode
         ? fs.createReadStream(transcode.path, { start: range.start, end: range.end })
-        : asNodeReadable(c.createReadStream(sourcePath, { range: { start: range.start, end: range.end } }));
-      const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
+        : c.createReadStream(sourcePath, {
+          range: { start: range.start, end: range.end },
+          signal: upstream?.signal,
+        });
+      const webStream = toCancelSafeWebStream(nodeStream, logAbort);
       return new NextResponse(webStream, {
         status: 206,
         headers: {
@@ -230,8 +300,8 @@ export async function GET(request: NextRequest) {
 
     const nodeStream = transcode
       ? fs.createReadStream(transcode.path)
-      : asNodeReadable(c.createReadStream(sourcePath));
-    const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
+      : c.createReadStream(sourcePath, { signal: upstream?.signal });
+    const webStream = toCancelSafeWebStream(nodeStream, logAbort);
     return new NextResponse(webStream, {
       status: 200,
       headers: {
