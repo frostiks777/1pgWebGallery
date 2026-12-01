@@ -29,7 +29,12 @@ const SAMPLE_SIZE = 64;
 export const FOCUS_MIN = 0.15;
 export const FOCUS_MAX = 0.85;
 
-/** #142's static upward shift; a computed point this close adds nothing. */
+/**
+ * #142's static upward shift; a computed point this close adds nothing.
+ * Keep in sync with `--thumb-focus` in `src/app/globals.css`: if the CSS knob
+ * moves, a point this close to the old value changes nothing visually and
+ * should not be cached as a per-photo override.
+ */
 const DEFAULT_FOCUS_Y = 0.25;
 
 export interface FocusPoint {

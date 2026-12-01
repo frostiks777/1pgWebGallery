@@ -59,6 +59,17 @@ test('landscapes get no point, unknown paths do not break the batch', async ({ r
   expect(JSON.parse(fs.readFileSync(cacheFile, 'utf8'))).toMatchObject({ x: null, y: null });
 });
 
+test('video posters never get a focus point', async ({ request }) => {
+  const videoPath = '/demo-photos/demo-clip.mp4';
+  // Make sure the poster exists locally, so the lazy path would have something
+  // to decode if the route forgot to skip videos.
+  await request.get(`/api/images?path=${encodeURIComponent(videoPath)}&size=thumbnail`);
+
+  const response = await request.post('/api/focus', { data: { paths: [videoPath] } });
+  expect(response.ok()).toBeTruthy();
+  expect(await response.json()).toEqual({ points: {} });
+});
+
 test('serves a cached point for a seeded (path, source mtime) entry', async ({ request }) => {
   const source = path.join(process.cwd(), 'public', 'demo-photos', SEEDED_PHOTO);
   const mtimeMs = fs.statSync(source).mtimeMs;
