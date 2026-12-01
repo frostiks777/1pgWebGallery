@@ -60,22 +60,45 @@
   // уронила бы прогон: `-m google/...` не спасает от пина `opencode/...` внутри
   // субагента. Локально субагенты работают на `model` выше.
   "agents": {
-    // Исследовательский субагент: только чтение и веб. Нет edit/bash/task,
-    // чтобы случайно ничего не править.
+    // Права заданы native V2-формой: `permissions` — массив правил
+    // `{ action, resource, effect }`. V1-форма `permission: { edit: "deny" }`
+    // внутри `agents` в OpenCode v2 молча отбрасывается: `opencode debug
+    // config` показывает `"explore": {}`, и субагент сохраняет права на
+    // редактирование и shell. Проверено на v2.4.3 (issue #147), эталон —
+    // opencode.jsonc в frostiks777/harness.
+    //
+    // Исследовательский субагент: только чтение и веб. Нет edit/shell/subagent,
+    // чтобы разведка не могла ничего изменить.
     "explore": {
-      "permission": {
-        "read": "allow",
-        "glob": "allow",
-        "grep": "allow",
-        "list": "allow",
-        "webfetch": "allow",
-        "websearch": "allow",
-        "skill": "allow",
-        "edit": "deny",
-        "bash": "deny",
-        "task": "deny",
-        "external_directory": "deny"
-      }
+      "permissions": [
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "webfetch", "resource": "*", "effect": "allow" },
+        { "action": "websearch", "resource": "*", "effect": "allow" },
+        { "action": "skill", "resource": "*", "effect": "allow" },
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "external_directory", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // Основной агент и general работают и в headless-CI (`opencode github run`),
+    // где интерактивный запрос разрешения (`ask`) некому подтвердить: попытка
+    // прочитать каталог вне workspace висела до `timeout-minutes` и убивала
+    // аудит без разбора и сводки (#114). `deny` делает поведение
+    // детерминированным; остальные действия у этих агентов остаются по
+    // умолчанию. Локально это же правило не даёт агенту выйти за workspace.
+    "build": {
+      "permissions": [
+        { "action": "external_directory", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "general": {
+      "permissions": [
+        { "action": "external_directory", "resource": "*", "effect": "deny" }
+      ]
     }
   },
 
