@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.0...v1.9.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **focus:** не считать фокус-точку для видео-постеров ([#215](https://github.com/frostiks777/1pgWebGallery/issues/215)) ([c776883](https://github.com/frostiks777/1pgWebGallery/commit/c776883e9cadc62a157666a1367c823845020a94))
+* **gallery:** фокус не считается для видео-постеров ([#143](https://github.com/frostiks777/1pgWebGallery/issues/143)) ([4fa0a12](https://github.com/frostiks777/1pgWebGallery/commit/4fa0a12752ce7f240a80ce092e7d896e3ceda0e0))
+
 ## [1.9.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.5...v1.9.0) (2026-12-01)
 
 
