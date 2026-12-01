@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.9.2](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.1...v1.9.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **a11y:** держать контролы AlbumLayout выше кнопки-цели ([#218](https://github.com/frostiks777/1pgWebGallery/issues/218), [#178](https://github.com/frostiks777/1pgWebGallery/issues/178)) ([77abb69](https://github.com/frostiks777/1pgWebGallery/commit/77abb69b0a390b5759e8bd44be55e21e5d181b29))
+* **a11y:** держать контролы AlbumLayout выше кнопки-цели ([#218](https://github.com/frostiks777/1pgWebGallery/issues/218)) ([ace5516](https://github.com/frostiks777/1pgWebGallery/commit/ace55160568630d43e3fcb03f25e54ae70e3ae3f))
+
+
+### Performance Improvements
+
+* **bundle:** ленивый импорт неактивных раскладок и Lightbox, отказ от framer-motion и Toaster ([#219](https://github.com/frostiks777/1pgWebGallery/issues/219), [#119](https://github.com/frostiks777/1pgWebGallery/issues/119)) ([db6d6e0](https://github.com/frostiks777/1pgWebGallery/commit/db6d6e08ad0870a98012f8688f4fdcdb4e8bf0f0))
+* **bundle:** ленивый импорт раскладок и Lightbox, отказ от framer-motion и Toaster ([#219](https://github.com/frostiks777/1pgWebGallery/issues/219)) ([370beb7](https://github.com/frostiks777/1pgWebGallery/commit/370beb73b16cdceb4d933f6f39ffcd68b733ea47))
+
 ## [1.9.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.0...v1.9.1) (2026-12-01)
 
 
