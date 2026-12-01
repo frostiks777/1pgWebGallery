@@ -71,21 +71,19 @@ function AlbumCard({
   const caption = photo.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
 
   return (
-    <div
-      className={`${col} ${row} group cursor-pointer flex flex-col`}
-      role="button"
-      tabIndex={0}
-      // The visible caption is the de-slugged file name, so the name is built
-      // from the same string instead of the raw path (WCAG 2.5.3).
-      aria-label={`${String(index + 1).padStart(2, '0')} ${caption} — открыть фото`}
-      onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-    >
+    <div className={`${col} ${row} group relative cursor-pointer flex flex-col`}>
+      {/* #178: this used to be role="button" itself, which made the nested
+          hide/delete/cover controls presentational. A transparent button is the
+          card's target now, and the controls (z-10 inside the photo box) stay
+          above it. */}
+      <button
+        type="button"
+        // The visible caption is the de-slugged file name, so the name is built
+        // from the same string instead of the raw path (WCAG 2.5.3).
+        aria-label={`${String(index + 1).padStart(2, '0')} ${caption} — открыть фото`}
+        onClick={onClick}
+        className="absolute inset-0 z-[1] cursor-pointer"
+      />
       <div
         className="flex-1 p-2 rounded-[var(--r-md)] border border-[var(--album-mat-outline)] shadow-[var(--shadow-card)] motion-safe:transition-[transform,box-shadow,border-color] motion-safe:duration-300 motion-safe:group-hover:-translate-y-px motion-safe:group-hover:border-[var(--amber-border)] motion-safe:group-hover:shadow-[var(--shadow-hover)] flex flex-col min-h-0"
         style={{ background: 'var(--album-mat-bg)' }}

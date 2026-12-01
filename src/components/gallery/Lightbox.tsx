@@ -363,11 +363,20 @@ function LightboxContent({
               <Star className={`h-4 w-4 ${isCover ? 'fill-current' : ''}`} />
             </Button>
           )}
-          <a href={fullImageUrl} download={currentPhoto.name} className="inline-flex">
-            <Button variant="ghost" size="icon" className="h-9 w-9 text-white hover:bg-white/15" aria-label="Скачать">
+          {/* #178: asChild renders the anchor itself with the button styles;
+              an <a> wrapping a <button> was another nested-interactive case
+              (found by the new a11y spec). */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 text-white hover:bg-white/15"
+            aria-label="Скачать"
+            asChild
+          >
+            <a href={fullImageUrl} download={currentPhoto.name}>
               <Download className="h-4 w-4" />
-            </Button>
-          </a>
+            </a>
+          </Button>
           <Button
             variant="ghost"
             size="icon"
