@@ -60,45 +60,46 @@
   // уронила бы прогон: `-m google/...` не спасает от пина `opencode/...` внутри
   // субагента. Локально субагенты работают на `model` выше.
   "agents": {
-    // Права заданы native V2-формой: `permissions` — массив правил
-    // `{ action, resource, effect }`. V1-форма `permission: { edit: "deny" }`
-    // внутри `agents` в OpenCode v2 молча отбрасывается: `opencode debug
-    // config` показывает `"explore": {}`, и субагент сохраняет права на
-    // редактирование и shell. Проверено на v2.4.3 (issue #147), эталон —
-    // opencode.jsonc в frostiks777/harness.
+    // Права — в V1-форме `permission`, сознательно. Этот же файл читают и
+    // локальная OpenCode v2, и GitHub-экшен в CI, а он ставит OpenCode v1
+    // (`releases/latest` = v1.19.6). Native V2-форма `permissions` (массив
+    // action/resource/effect) в v1 — ошибка конфигурации: "V2 permissions are
+    // not supported by OpenCode V1", прогон 46725128425. Локальная v2, наоборот,
+    // молча отбрасывает V1-правила (issue #147), поэтому ограничения субагентов
+    // в v2 требуют отдельного решения, а не правки этого файла.
     //
-    // Исследовательский субагент: только чтение и веб. Нет edit/shell/subagent,
-    // чтобы разведка не могла ничего изменить.
+    // Исследовательский субагент: только чтение и веб. Нет edit/bash/task,
+    // чтобы случайно ничего не править.
     "explore": {
-      "permissions": [
-        { "action": "read", "resource": "*", "effect": "allow" },
-        { "action": "glob", "resource": "*", "effect": "allow" },
-        { "action": "grep", "resource": "*", "effect": "allow" },
-        { "action": "list", "resource": "*", "effect": "allow" },
-        { "action": "webfetch", "resource": "*", "effect": "allow" },
-        { "action": "websearch", "resource": "*", "effect": "allow" },
-        { "action": "skill", "resource": "*", "effect": "allow" },
-        { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" },
-        { "action": "external_directory", "resource": "*", "effect": "deny" }
-      ]
+      "permission": {
+        "read": "allow",
+        "glob": "allow",
+        "grep": "allow",
+        "list": "allow",
+        "webfetch": "allow",
+        "websearch": "allow",
+        "skill": "allow",
+        "edit": "deny",
+        "bash": "deny",
+        "task": "deny",
+        "external_directory": "deny"
+      }
     },
     // Основной агент и general работают и в headless-CI (`opencode github run`),
-    // где интерактивный запрос разрешения (`ask`) некому подтвердить: попытка
+    // где интерактивный запрос разрешения (`ask`) подтвердить некому: попытка
     // прочитать каталог вне workspace висела до `timeout-minutes` и убивала
     // аудит без разбора и сводки (#114). `deny` делает поведение
-    // детерминированным; остальные действия у этих агентов остаются по
-    // умолчанию. Локально это же правило не даёт агенту выйти за workspace.
+    // детерминированным, остальные действия у этих агентов остаются по
+    // умолчанию.
     "build": {
-      "permissions": [
-        { "action": "external_directory", "resource": "*", "effect": "deny" }
-      ]
+      "permission": {
+        "external_directory": "deny"
+      }
     },
     "general": {
-      "permissions": [
-        { "action": "external_directory", "resource": "*", "effect": "deny" }
-      ]
+      "permission": {
+        "external_directory": "deny"
+      }
     }
   },
 
