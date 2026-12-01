@@ -59,15 +59,19 @@
   // Закреплённая модель провайдера в этом файле пережила бы смену провайдера и
   // уронила бы прогон: `-m google/...` не спасает от пина `opencode/...` внутри
   // субагента. Локально субагенты работают на `model` выше.
-  "agents": {
-    // Права — в V1-форме `permission`, сознательно. Этот же файл читают и
-    // локальная OpenCode v2, и GitHub-экшен в CI, а он ставит OpenCode v1
-    // (`releases/latest` = v1.19.6). Native V2-форма `permissions` (массив
-    // action/resource/effect) в v1 — ошибка конфигурации: "V2 permissions are
-    // not supported by OpenCode V1", прогон 46725128425. Локальная v2, наоборот,
-    // молча отбрасывает V1-правила (issue #147), поэтому ограничения субагентов
-    // в v2 требуют отдельного решения, а не правки этого файла.
-    //
+  // Права агентов — ключ `agent` (singular) и V1-форма `permission`. Так их
+  // применяют оба рантайма сразу:
+  //  * CI — GitHub-экшен ставит OpenCode v1 (`releases/latest` = v1.19.6), он
+  //    читает только `agent`; ключ `agents` (v2-форма) v1 молча игнорирует —
+  //    старый блок `agents.explore.permission` в CI не действовал вовсе, — а
+  //    native V2 `permissions` v1 отвергает с "V2 permissions are not supported
+  //    by OpenCode V1" (прогон 46725128425);
+  //  * локальная OpenCode v2 читает `agent` через слой совместимости:
+  //    `opencode debug config` переводит правила в native
+  //    `agents.<id>.permissions`, и `opencode debug agents` показывает те же
+  //    deny.
+  // Поэтому одна V1-форма задаёт права и в headless-CI, и в локальных сессиях.
+  "agent": {
     // Исследовательский субагент: только чтение и веб. Нет edit/bash/task,
     // чтобы случайно ничего не править.
     "explore": {
