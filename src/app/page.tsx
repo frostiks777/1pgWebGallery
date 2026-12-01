@@ -797,7 +797,6 @@ export default function GalleryPage() {
           webDavIndicator={webDavIndicator}
           layout={layout}
           onLayoutChange={setLayout}
-          visiblePhotoCount={visiblePhotos.length}
           sortOption={sortOption}
           onSortChange={setSortOption}
           authRequired={authRequired}
@@ -821,22 +820,25 @@ export default function GalleryPage() {
           isFoldersLoading={isFoldersLoading}
           theme={theme}
           onToggleTheme={toggleTheme}
-          showLayoutChips={visiblePhotos.length > 0}
           breadcrumbs={breadcrumbs}
           onBreadcrumbNavigate={goToPath}
           showBreadcrumbs={mode === 'webdav' && (currentPath !== '' || folders.length > 0)}
         />
 
-        {visiblePhotos.length > 0 && !isLoading && !error && (
-          <GalleryCountRow
-            photoCount={visiblePhotos.length}
-            layoutLabel={layoutCountLabel(layout)}
-            sortLine={sortParts.line}
-            sortArrow={sortParts.arrow}
-          />
-        )}
-
         <main className="flex-1">
+          {/* The count row is the gallery caption, so it lives inside <main>:
+              kept as a sibling above it, its insertion on the first data load
+              pushed the whole main column 122 px down and produced CLS 0.19
+              (#202). Inside main its appearance moves nothing above it. */}
+          {visiblePhotos.length > 0 && !isLoading && !error && (
+            <GalleryCountRow
+              photoCount={visiblePhotos.length}
+              layoutLabel={layoutCountLabel(layout)}
+              sortLine={sortParts.line}
+              sortArrow={sortParts.arrow}
+            />
+          )}
+
           {/* Folder grid */}
           {folders.length > 0 && (
             <div className="gallery-grid-shell mb-8 mt-8 pt-1">

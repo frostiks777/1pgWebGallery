@@ -309,7 +309,6 @@ export interface GalleryChromeProps {
   webDavIndicator: WebDavIndicator;
   layout: CollageLayout;
   onLayoutChange: (layout: CollageLayout) => void;
-  visiblePhotoCount: number;
   sortOption: SortOption;
   onSortChange: (sort: SortOption) => void;
   authRequired: boolean;
@@ -333,7 +332,6 @@ export interface GalleryChromeProps {
   isFoldersLoading: boolean;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  showLayoutChips: boolean;
   breadcrumbs?: { label: string; path: string }[];
   onBreadcrumbNavigate?: (path: string) => void;
   showBreadcrumbs: boolean;
@@ -344,7 +342,6 @@ export function GalleryChrome({
   webDavIndicator,
   layout,
   onLayoutChange,
-  visiblePhotoCount,
   sortOption,
   onSortChange,
   authRequired,
@@ -368,7 +365,6 @@ export function GalleryChrome({
   isFoldersLoading,
   theme,
   onToggleTheme,
-  showLayoutChips,
   breadcrumbs,
   onBreadcrumbNavigate,
   showBreadcrumbs,
@@ -541,51 +537,54 @@ export function GalleryChrome({
           </nav>
         )}
 
-        {showLayoutChips && visiblePhotoCount > 0 && (
-          <div
-            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-[14px] pb-3 scrollbar-none [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)]"
-          >
-            {LAYOUT_CHIPS.map(({ value, label, Icon, isNew }) => {
-              const active = layout === value;
-              return (
-                // The text label is hidden below `sm`, and Lighthouse measures the
-                // stand at 390px: without this the chips are unnamed icon buttons
-                // exactly on the width the audit reports.
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={active}
-                  // Must include the "NEW" badge: below `sm` the visible text of
-                  // the chip is exactly that badge, and an accessible name that
-                  // omits visible text breaks WCAG 2.5.3.
-                  aria-label={isNew ? `${label} NEW` : label}
-                  onClick={() => onLayoutChange(value)}
-                  className={cn(
-                    'flex items-center gap-1.5 shrink-0 rounded-[var(--r-md)] px-3 py-[7px] text-[12px] transition-all duration-[180ms] border',
-                    active
-                      ? 'gallery-chip-active relative font-semibold text-[var(--accent-on)]'
-                      : 'font-medium text-[var(--obs-muted)] bg-[var(--surface-0)] border-[var(--surface-border)] hover:bg-[var(--accent-tint-soft)] hover:border-[var(--amber-border)] hover:text-[var(--amber)]',
-                  )}
-                >
-                  <Icon className="shrink-0 opacity-90" />
-                  <span className="hidden sm:inline whitespace-nowrap leading-none">{label}</span>
-                  {isNew && (
-                    <span
-                      className={cn(
-                        'ml-0.5 rounded px-1 py-0.5 text-xs font-bold uppercase tracking-[0.08em] leading-none',
-                        active
-                          ? 'text-[var(--accent-on)] bg-[rgba(0,0,0,0.12)] dark:bg-[rgba(26,15,5,0.25)]'
-                          : 'text-[var(--amber)] bg-[var(--accent-badge-bg)]',
-                      )}
-                    >
-                      NEW
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {/* Always mounted, even while photos load or a folder is empty: the row
+            used to appear only with the first data render, and growing the
+            sticky header by 58 px shifted <main> and the footer (CLS 0.19,
+            #202). The layout switcher is global chrome, so a stable height is
+            cheaper than a nicer empty screen. */}
+        <div
+          className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-[14px] pb-3 scrollbar-none [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)]"
+        >
+          {LAYOUT_CHIPS.map(({ value, label, Icon, isNew }) => {
+            const active = layout === value;
+            return (
+              // The text label is hidden below `sm`, and Lighthouse measures the
+              // stand at 390px: without this the chips are unnamed icon buttons
+              // exactly on the width the audit reports.
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                // Must include the "NEW" badge: below `sm` the visible text of
+                // the chip is exactly that badge, and an accessible name that
+                // omits visible text breaks WCAG 2.5.3.
+                aria-label={isNew ? `${label} NEW` : label}
+                onClick={() => onLayoutChange(value)}
+                className={cn(
+                  'flex items-center gap-1.5 shrink-0 rounded-[var(--r-md)] px-3 py-[7px] text-[12px] transition-all duration-[180ms] border',
+                  active
+                    ? 'gallery-chip-active relative font-semibold text-[var(--accent-on)]'
+                    : 'font-medium text-[var(--obs-muted)] bg-[var(--surface-0)] border-[var(--surface-border)] hover:bg-[var(--accent-tint-soft)] hover:border-[var(--amber-border)] hover:text-[var(--amber)]',
+                )}
+              >
+                <Icon className="shrink-0 opacity-90" />
+                <span className="hidden sm:inline whitespace-nowrap leading-none">{label}</span>
+                {isNew && (
+                  <span
+                    className={cn(
+                      'ml-0.5 rounded px-1 py-0.5 text-xs font-bold uppercase tracking-[0.08em] leading-none',
+                      active
+                        ? 'text-[var(--accent-on)] bg-[rgba(0,0,0,0.12)] dark:bg-[rgba(26,15,5,0.25)]'
+                        : 'text-[var(--amber)] bg-[var(--accent-badge-bg)]',
+                    )}
+                  >
+                    NEW
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </header>
   );

@@ -16,16 +16,22 @@ interface MasonryLayoutProps {
   onToggleCover?: (photo: Photo) => void;
 }
 
+function detectCols(): number {
+  const w = window.innerWidth;
+  if (w < 640) return 2;
+  if (w < 960) return 3;
+  if (w < 1280) return 4;
+  return 5;
+}
+
 function useMasonryCols(): number {
-  const [cols, setCols] = useState(5);
+  // The grid mounts only after photos arrive (never SSR-rendered), so starting
+  // at the real viewport width avoids painting a 5-column desktop grid for one
+  // frame and reflowing it to 2 columns on phones — a visible shift, measured in
+  // #202. The guard keeps the hook safe if that ever changes.
+  const [cols, setCols] = useState(() => (typeof window === 'undefined' ? 5 : detectCols()));
   useEffect(() => {
-    const mq = () => {
-      const w = window.innerWidth;
-      if (w < 640) setCols(2);
-      else if (w < 960) setCols(3);
-      else if (w < 1280) setCols(4);
-      else setCols(5);
-    };
+    const mq = () => setCols(detectCols());
     mq();
     window.addEventListener('resize', mq, { passive: true });
     return () => window.removeEventListener('resize', mq);
