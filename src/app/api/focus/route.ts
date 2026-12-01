@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import type { WebDAVClient } from 'webdav';
 import { isAuthRequired, validateAuthCookie } from '@/lib/auth';
+import { isVideoFile } from '@/lib/videoExt';
 import { findPhotoMtime } from '@/lib/photoListing';
 import { readTmpThumb } from '@/lib/localThumbCache';
 import { computeFocusFromThumbnail, readFocusEntry, writeFocusPoint } from '@/lib/focus';
@@ -100,6 +101,12 @@ export async function POST(request: NextRequest) {
     // Sequential on purpose: the lazy decodes go through one global sharp slot,
     // so parallelising here would only add promise churn on a 1-CPU box.
     for (const photo of paths) {
+      // A video's "photo" is a generated poster frame, not a composition the
+      // owner cropped; the image route already refuses to derive a focus for it
+      // at generation time, and the lazy path must agree — otherwise a random
+      // face-like patch in a poster silently moves that tile's crop.
+      if (isVideoFile(photo)) continue;
+
       const isDemo = photo.split('/').filter(Boolean)[0] === 'demo-photos';
       const mtimeMs = await resolveMtime(photo, isDemo);
       if (mtimeMs === null) continue;
