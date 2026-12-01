@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.8.5](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.4...v1.8.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **a11y:** карточка и контролы — соседи, touch-цели Honeycomb ≥24px ([6a41321](https://github.com/frostiks777/1pgWebGallery/commit/6a4132141fe2c97d9049fa63c38973a8b7c87174))
+* **a11y:** разнести карточку и её контролы, увеличить touch-цели Honeycomb ([#178](https://github.com/frostiks777/1pgWebGallery/issues/178)) ([7bbb54b](https://github.com/frostiks777/1pgWebGallery/commit/7bbb54b862056df66310b5a66c094b50f81dfb67))
+* **agent:** external_directory deny в V1-форме — CI читает OpenCode v1 ([#114](https://github.com/frostiks777/1pgWebGallery/issues/114)) ([c4c5731](https://github.com/frostiks777/1pgWebGallery/commit/c4c5731d7648c4b75ed10d0f76759d1e765be75f))
+* **agent:** native V2 permissions и external_directory deny ([#114](https://github.com/frostiks777/1pgWebGallery/issues/114), [#147](https://github.com/frostiks777/1pgWebGallery/issues/147)) ([be83d73](https://github.com/frostiks777/1pgWebGallery/commit/be83d73d35c3604f84d54d202373dd07bb36b7e6))
+* **agent:** права в ключе agent — V1-форма работает и в v1 (CI), и в v2 ([#114](https://github.com/frostiks777/1pgWebGallery/issues/114), [#147](https://github.com/frostiks777/1pgWebGallery/issues/147)) ([5f70b56](https://github.com/frostiks777/1pgWebGallery/commit/5f70b5613e82d6feb9b6552f9359f45322ce7931))
+* **agent:** права в ключе agent — одна V1-форма работает в v1 (CI) и v2 ([#114](https://github.com/frostiks777/1pgWebGallery/issues/114), [#147](https://github.com/frostiks777/1pgWebGallery/issues/147)) ([984df6e](https://github.com/frostiks777/1pgWebGallery/commit/984df6e3228adc53860a8f8f0ca4cad1346b5e5a))
+* **audit:** не считать SEO ниже порога при намеренном noindex ([#93](https://github.com/frostiks777/1pgWebGallery/issues/93)) ([d3b24fc](https://github.com/frostiks777/1pgWebGallery/commit/d3b24fc7aa46cf74f3f567c2be962b520e75b937))
+* **audit:** не считать SEO ниже порога при намеренном noindex ([#93](https://github.com/frostiks777/1pgWebGallery/issues/93)) ([d58f985](https://github.com/frostiks777/1pgWebGallery/commit/d58f985d360f650a23491ed541d39d14733cf660))
+
+
+### Performance Improvements
+
+* **cls:** стабилизировать хром галереи — сдвиг main 122 px при первой загрузке ([1dcac3d](https://github.com/frostiks777/1pgWebGallery/commit/1dcac3d8407774f022051835eebc3abc60589234))
+* **cls:** убрать сдвиг main на 122 px при первой загрузке фото ([#202](https://github.com/frostiks777/1pgWebGallery/issues/202)) ([8048801](https://github.com/frostiks777/1pgWebGallery/commit/80488015f6f35e2afa7fb1464a207227bc00cfba))
+
 ## [1.8.4](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.3...v1.8.4) (2026-11-30)
 
 
