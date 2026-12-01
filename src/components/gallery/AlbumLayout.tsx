@@ -136,56 +136,6 @@ function AlbumCard({
               {String(index + 1).padStart(2, '0')}{' '}
             </span>
           </div>
-          <div className="absolute top-1.5 left-1.5 flex items-center gap-1 z-10">
-            {onHidePhoto && (
-              <button
-                className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-black/50 backdrop-blur-sm text-white rounded-full p-1.5 hover:bg-black/70"
-                title="Скрыть фото"
-                aria-label="Скрыть фото"
-                onClick={(e) => { e.stopPropagation(); onHidePhoto(photo); }}
-              >
-                <EyeOff className="h-3 w-3" />
-              </button>
-            )}
-            {onDeletePhoto && (
-              <button
-                className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-red-500/70 backdrop-blur-sm text-white rounded-full p-1.5 hover:bg-red-600/90"
-                title="Удалить фото"
-                aria-label="Удалить фото"
-                onClick={(e) => { e.stopPropagation(); onDeletePhoto(photo); }}
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
-            )}
-            {onTogglePanorama && (
-              <button
-                className={`transition-opacity duration-200 backdrop-blur-sm text-white rounded-full p-1.5 ${
-                  isPanorama
-                    ? 'opacity-100 bg-blue-500/80 hover:bg-blue-600/90'
-                    : 'opacity-0 group-hover:opacity-100 bg-black/50 text-white/70 hover:bg-black/70 hover:text-white'
-                }`}
-                title={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
-                aria-label={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
-                onClick={(e) => { e.stopPropagation(); onTogglePanorama(photo); }}
-              >
-                <RectangleHorizontal className="h-3 w-3" />
-              </button>
-            )}
-            {onToggleCover && (
-              <button
-                className={`transition-opacity duration-200 backdrop-blur-sm text-white rounded-full p-1.5 ${
-                  isCover
-                    ? 'opacity-100 bg-amber-500/80 hover:bg-amber-600/90'
-                    : 'opacity-0 group-hover:opacity-100 bg-black/50 text-white/70 hover:bg-black/70 hover:text-white'
-                }`}
-                title={isCover ? 'Убрать с обложки' : 'Сделать обложкой папки'}
-                aria-label={isCover ? 'Убрать с обложки' : 'Сделать обложкой папки'}
-                onClick={(e) => { e.stopPropagation(); onToggleCover(photo); }}
-              >
-                <Star className={`h-3 w-3 ${isCover ? 'fill-current' : ''}`} />
-              </button>
-            )}
-          </div>
         </div>
         <p
           className="mt-1.5 text-xs tracking-wider lowercase truncate leading-tight shrink-0"
@@ -194,6 +144,63 @@ function AlbumCard({
           {caption}
         </p>
       </div>
+      {/* Controls are siblings of the card button (#178): a role="button"
+          ancestor hides them from the a11y tree. On hover the inner card gets a
+          transform, which makes it a stacking context — so controls nested
+          inside it painted *under* the transparent card button and could not be
+          clicked. The offsets match the inner card's p-2 (8px) + the old
+          top-1.5/left-1.5 (6px) of the photo box. */}
+      <div className="pointer-events-none absolute left-[14px] top-[14px] z-30 flex items-center gap-1">
+        {onHidePhoto && (
+          <button
+            className="pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-black/50 backdrop-blur-sm text-white rounded-full p-1.5 hover:bg-black/70"
+            title="Скрыть фото"
+            aria-label="Скрыть фото"
+            onClick={(e) => { e.stopPropagation(); onHidePhoto(photo); }}
+          >
+            <EyeOff className="h-3 w-3" />
+          </button>
+        )}
+        {onDeletePhoto && (
+          <button
+            className="pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-red-500/70 backdrop-blur-sm text-white rounded-full p-1.5 hover:bg-red-600/90"
+            title="Удалить фото"
+            aria-label="Удалить фото"
+            onClick={(e) => { e.stopPropagation(); onDeletePhoto(photo); }}
+          >
+            <Trash2 className="h-3 w-3" />
+          </button>
+        )}
+        {onTogglePanorama && (
+          <button
+            className={`pointer-events-auto transition-opacity duration-200 backdrop-blur-sm text-white rounded-full p-1.5 ${
+              isPanorama
+                ? 'opacity-100 bg-blue-500/80 hover:bg-blue-600/90'
+                : 'opacity-0 group-hover:opacity-100 bg-black/50 text-white/70 hover:bg-black/70 hover:text-white'
+            }`}
+            title={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
+            aria-label={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
+            onClick={(e) => { e.stopPropagation(); onTogglePanorama(photo); }}
+          >
+            <RectangleHorizontal className="h-3 w-3" />
+          </button>
+        )}
+        {onToggleCover && (
+          <button
+            className={`pointer-events-auto transition-opacity duration-200 backdrop-blur-sm text-white rounded-full p-1.5 ${
+              isCover
+                ? 'opacity-100 bg-amber-500/80 hover:bg-amber-600/90'
+                : 'opacity-0 group-hover:opacity-100 bg-black/50 text-white/70 hover:bg-black/70 hover:text-white'
+            }`}
+            title={isCover ? 'Убрать с обложки' : 'Сделать обложкой папки'}
+            aria-label={isCover ? 'Убрать с обложки' : 'Сделать обложкой папки'}
+            onClick={(e) => { e.stopPropagation(); onToggleCover(photo); }}
+          >
+            <Star className={`h-3 w-3 ${isCover ? 'fill-current' : ''}`} />
+          </button>
+        )}
+      </div>
+
       <style>{`@keyframes album-spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
