@@ -40,26 +40,26 @@ export function MinimalismLayout({
       {photos.map((photo, i) => (
         <div
           key={photo.path}
-          role="button"
-          tabIndex={0}
-          // The row shows its index, file name and EXIF line, so the name is
-          // that same text followed by the action (WCAG 2.5.3).
-          aria-label={`${String(i + 1).padStart(2, '0')} ${photo.name}${
-            coverPaths?.includes(photo.path) ? ' ★' : ''
-          } ${formatSyntheticMeta(photo)} — открыть фото`}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onPhotoClick(photo, i);
-            }
-          }}
           className={cn(
-            'group grid cursor-pointer items-center gap-2 border-b border-[var(--rule)] py-2 font-mono text-xs sm:gap-3',
+            'group relative grid cursor-pointer items-center gap-2 border-b border-[var(--rule)] py-2 font-mono text-xs sm:gap-3',
             'text-[var(--obs-muted)] transition-colors hover:text-[var(--amber)]',
             'grid-cols-[40px_44px_minmax(0,1fr)_auto] md:grid-cols-[56px_64px_minmax(0,1fr)_minmax(7rem,9rem)_auto]',
           )}
-          onClick={() => onPhotoClick(photo, i)}
         >
+          {/* #178: the row must not be a button wrapping the hide/delete/cover
+              controls — an ancestor with role="button" makes them presentational.
+              A transparent button over the row is the card's target instead; the
+              controls sit in a layer above it. */}
+          <button
+            type="button"
+            // The row shows its index, file name and EXIF line, so the name is
+            // that same text followed by the action (WCAG 2.5.3).
+            aria-label={`${String(i + 1).padStart(2, '0')} ${photo.name}${
+              coverPaths?.includes(photo.path) ? ' ★' : ''
+            } ${formatSyntheticMeta(photo)} — открыть фото`}
+            onClick={() => onPhotoClick(photo, i)}
+            className="absolute inset-0 z-[1] cursor-pointer"
+          />
           <span className="tabular-nums tracking-[0.16em]">{String(i + 1).padStart(2, '0')}{' '}</span>
           <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[var(--r-sm)] border border-[var(--surface-border)] bg-black/20 md:h-14 md:w-14">
             <img
@@ -77,7 +77,7 @@ export function MinimalismLayout({
             {formatSyntheticMeta(photo)}
           </span>
           <div
-            className="flex shrink-0 flex-nowrap items-center justify-end gap-0.5 self-center opacity-0 transition-opacity group-hover:opacity-100 sm:gap-1"
+            className="relative z-10 flex shrink-0 flex-nowrap items-center justify-end gap-0.5 self-center opacity-0 transition-opacity group-hover:opacity-100 sm:gap-1"
             onClick={(e) => e.stopPropagation()}
           >
             {onHidePhoto && (

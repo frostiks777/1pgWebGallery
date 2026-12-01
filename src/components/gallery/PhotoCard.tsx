@@ -113,33 +113,39 @@ export const PhotoCard = memo(function PhotoCard({
   const accessibleName = `${computedFrame ? `${computedFrame} ` : ''}${photo.name} — открыть фото`;
 
   return (
-    // The card's name must not be inferred from the caption/img alt it contains:
-    // a screen reader would announce "button" and then the raw file name, which
-    // is not what activating the card does.
+    // #178: a widget with `role="button"` makes its descendants presentational,
+    // so the hide/delete/cover controls nested inside the card disappeared from
+    // the accessibility tree (axe: nested-interactive). The card button and the
+    // control layer are siblings in a plain positioned box instead; the card
+    // keeps `.obs-photo-card`, which the e2e specs select on.
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={accessibleName}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-      className={cn(
-        'obs-photo-card group relative cursor-pointer overflow-hidden rounded-[var(--r-sm)] border border-[rgba(255,255,255,0.05)] bg-black',
-        'shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-[250ms]',
-        'motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-[1.006]',
-        'group-hover:border-[var(--amber-border)] group-hover:shadow-[var(--shadow-hover)]',
-        aspectClass,
-        className,
-      )}
-      onClick={onClick}
+      className={cn('group relative', aspectClass, className)}
       onMouseEnter={armTrailer}
       onMouseLeave={disarmTrailer}
-      onFocus={armTrailer}
-      onBlur={disarmTrailer}
     >
+      {/* The card's name must not be inferred from the caption/img alt it
+          contains: a screen reader would announce "button" and then the raw file
+          name, which is not what activating the card does. */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={accessibleName}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick();
+          }
+        }}
+        className={cn(
+          'obs-photo-card absolute inset-0 cursor-pointer overflow-hidden rounded-[var(--r-sm)] border border-[rgba(255,255,255,0.05)] bg-black',
+          'shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-[250ms]',
+          'motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-[1.006]',
+          'group-hover:border-[var(--amber-border)] group-hover:shadow-[var(--shadow-hover)]',
+        )}
+        onClick={onClick}
+        onFocus={armTrailer}
+        onBlur={disarmTrailer}
+      >
       {/* Top amber hairline — fades on hover */}
       <div
         className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 opacity-0 transition-opacity duration-[250ms] group-hover:opacity-100"
@@ -233,97 +239,6 @@ export const PhotoCard = memo(function PhotoCard({
         </div>
       )}
 
-      {isCover && onToggleCover && (
-        <button
-          type="button"
-          className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--amber-border)] bg-[var(--star-capsule-bg)] backdrop-blur-[6px]"
-          aria-label="Убрать с обложки"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleCover(photo);
-          }}
-        >
-          <Star className="h-[11px] w-[11px] fill-[var(--amber)] text-[var(--amber)]" aria-hidden />
-        </button>
-      )}
-      {isCover && !onToggleCover && (
-        <div
-          className="pointer-events-none absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--amber-border)] bg-[var(--star-capsule-bg)] backdrop-blur-[6px]"
-          aria-hidden
-        >
-          <Star className="h-[11px] w-[11px] fill-[var(--amber)] text-[var(--amber)]" />
-        </div>
-      )}
-
-      <div
-        className={cn(
-          'absolute left-2 z-10 flex flex-col gap-1',
-          computedFrame ? 'top-9' : 'top-2',
-        )}
-      >
-        {onHidePhoto && (
-          <button
-            type="button"
-            className="rounded-full border border-white/10 bg-black/50 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/70 group-hover:opacity-100"
-            title="Скрыть фото"
-            aria-label="Скрыть фото"
-            onClick={(e) => {
-              e.stopPropagation();
-              onHidePhoto(photo);
-            }}
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-          </button>
-        )}
-        {onDeletePhoto && (
-          <button
-            type="button"
-            className="rounded-full bg-red-500/70 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-red-600/90 group-hover:opacity-100"
-            title="Удалить фото"
-            aria-label="Удалить фото"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDeletePhoto(photo);
-            }}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        )}
-        {onTogglePanorama && (
-          <button
-            type="button"
-            className={cn(
-              'rounded-full p-1.5 backdrop-blur-sm transition-opacity',
-              isPanorama
-                ? 'bg-blue-500/80 text-white opacity-100 hover:bg-blue-600/90'
-                : 'bg-black/50 text-white/70 opacity-0 hover:bg-black/70 hover:text-white group-hover:opacity-100',
-            )}
-            title={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
-            aria-label={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
-            onClick={(e) => {
-              e.stopPropagation();
-              onTogglePanorama(photo);
-            }}
-          >
-            <RectangleHorizontal className="h-3.5 w-3.5" />
-          </button>
-        )}
-        {onToggleCover && !isCover && (
-          <button
-            type="button"
-            className="rounded-full bg-black/50 p-1.5 text-white/70 opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/70 hover:text-white group-hover:opacity-100"
-            title="Сделать обложкой папки"
-            aria-label="Сделать обложкой папки"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleCover(photo);
-            }}
-          >
-            <Star className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-
       {showCaption && (
         <div
           className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-2.5 pb-1.5 pt-[18px]"
@@ -337,6 +252,103 @@ export const PhotoCard = memo(function PhotoCard({
           </div>
         </div>
       )}
+      </div>
+
+      {/* Sibling layer, not a child of the card button (#178). pointer-events
+          stays off the transparent layer so the card underneath is still
+          clickable; only the controls themselves opt back in. */}
+      <div className="pointer-events-none absolute inset-0 z-30">
+        {isCover && onToggleCover && (
+          <button
+            type="button"
+            className="pointer-events-auto absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--amber-border)] bg-[var(--star-capsule-bg)] backdrop-blur-[6px]"
+            aria-label="Убрать с обложки"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleCover(photo);
+            }}
+          >
+            <Star className="h-[11px] w-[11px] fill-[var(--amber)] text-[var(--amber)]" aria-hidden />
+          </button>
+        )}
+        {isCover && !onToggleCover && (
+          <div
+            className="pointer-events-none absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--amber-border)] bg-[var(--star-capsule-bg)] backdrop-blur-[6px]"
+            aria-hidden
+          >
+            <Star className="h-[11px] w-[11px] fill-[var(--amber)] text-[var(--amber)]" />
+          </div>
+        )}
+
+        <div
+          className={cn(
+            'absolute left-2 flex flex-col gap-1',
+            computedFrame ? 'top-9' : 'top-2',
+          )}
+        >
+          {onHidePhoto && (
+            <button
+              type="button"
+              className="pointer-events-auto rounded-full border border-white/10 bg-black/50 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/70 group-hover:opacity-100"
+              title="Скрыть фото"
+              aria-label="Скрыть фото"
+              onClick={(e) => {
+                e.stopPropagation();
+                onHidePhoto(photo);
+              }}
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onDeletePhoto && (
+            <button
+              type="button"
+              className="pointer-events-auto rounded-full bg-red-500/70 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-red-600/90 group-hover:opacity-100"
+              title="Удалить фото"
+              aria-label="Удалить фото"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeletePhoto(photo);
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onTogglePanorama && (
+            <button
+              type="button"
+              className={cn(
+                'pointer-events-auto rounded-full p-1.5 backdrop-blur-sm transition-opacity',
+                isPanorama
+                  ? 'bg-blue-500/80 text-white opacity-100 hover:bg-blue-600/90'
+                  : 'bg-black/50 text-white/70 opacity-0 hover:bg-black/70 hover:text-white group-hover:opacity-100',
+              )}
+              title={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
+              aria-label={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
+              onClick={(e) => {
+                e.stopPropagation();
+                onTogglePanorama(photo);
+              }}
+            >
+              <RectangleHorizontal className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onToggleCover && !isCover && (
+            <button
+              type="button"
+              className="pointer-events-auto rounded-full bg-black/50 p-1.5 text-white/70 opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/70 hover:text-white group-hover:opacity-100"
+              title="Сделать обложкой папки"
+              aria-label="Сделать обложкой папки"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleCover(photo);
+              }}
+            >
+              <Star className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 });

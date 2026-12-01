@@ -70,16 +70,6 @@ export function HoneycombLayout({
                 width: 170,
                 height: 196,
               }}
-              role="button"
-              tabIndex={0}
-              aria-label={`Открыть фото ${photo.name}`}
-              onClick={() => onPhotoClick(photo, index)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onPhotoClick(photo, index);
-                }
-              }}
             >
               <div
                 className="honeycomb-inner relative h-full w-full motion-safe:transition-[transform,filter] motion-safe:duration-200 motion-safe:group-hover:scale-[1.04]"
@@ -87,6 +77,15 @@ export function HoneycombLayout({
                   clipPath: 'polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)',
                 }}
               >
+              {/* #178: the tile's target is a real button clipped by the same
+                  hexagon; it must sit inside the tile, not on it, or the
+                  hide/delete/cover buttons would be its children. */}
+              <button
+                type="button"
+                aria-label={`Открыть фото ${photo.name}`}
+                onClick={() => onPhotoClick(photo, index)}
+                className="absolute inset-0 z-[1] cursor-pointer"
+              />
               <img
                 src={thumbnailUrl}
                 // Decorative: the tile is a named button; the file name is in
@@ -100,7 +99,7 @@ export function HoneycombLayout({
                 {onHidePhoto && (
                   <button
                     type="button"
-                    className="pointer-events-auto rounded-full bg-black/55 p-1 text-white opacity-0 backdrop-blur-sm hover:bg-black/75 group-hover:opacity-100"
+                    className="pointer-events-auto rounded-full bg-black/55 p-1.5 text-white opacity-0 backdrop-blur-sm hover:bg-black/75 group-hover:opacity-100"
                     aria-label="Скрыть"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -113,7 +112,7 @@ export function HoneycombLayout({
                 {onDeletePhoto && (
                   <button
                     type="button"
-                    className="pointer-events-auto rounded-full bg-red-600/80 p-1 text-white opacity-0 hover:bg-red-600 group-hover:opacity-100"
+                    className="pointer-events-auto rounded-full bg-red-600/80 p-1.5 text-white opacity-0 hover:bg-red-600 group-hover:opacity-100"
                     aria-label="Удалить"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -126,7 +125,7 @@ export function HoneycombLayout({
                 {onTogglePanorama && (
                   <button
                     type="button"
-                    className={`pointer-events-auto rounded-full p-1 text-white backdrop-blur-sm ${
+                    className={`pointer-events-auto rounded-full p-1.5 text-white backdrop-blur-sm ${
                       panoramaPaths?.includes(photo.path)
                         ? 'bg-blue-600/90 opacity-100'
                         : 'bg-black/55 opacity-0 group-hover:opacity-100'
@@ -143,7 +142,7 @@ export function HoneycombLayout({
                 {onToggleCover && (
                   <button
                     type="button"
-                    className={`pointer-events-auto rounded-full p-1 backdrop-blur-sm ${
+                    className={`pointer-events-auto rounded-full p-1.5 backdrop-blur-sm ${
                       coverPaths?.includes(photo.path)
                         ? 'bg-amber-500/90 text-white opacity-100'
                         : 'bg-black/55 text-white opacity-0 group-hover:opacity-100'

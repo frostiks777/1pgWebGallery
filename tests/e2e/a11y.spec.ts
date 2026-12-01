@@ -91,6 +91,45 @@ async function collectOffenders(page: Page): Promise<{ unnamed: Offender[]; tiny
   );
 }
 
+/**
+ * #178: axe `nested-interactive` — a widget must not contain other widgets.
+ * Browsers expose a widget's descendants as presentational, so the hide /
+ * delete / panorama / cover buttons nested in a card button are not reachable
+ * by a screen reader at all. The card and its controls have to be siblings.
+ */
+async function collectNestedInteractive(page: Page): Promise<Offender[]> {
+  return page.evaluate(() => {
+    const describe = (el: Element): string => {
+      const cls = typeof el.className === 'string'
+        ? el.className.split(/\s+/).filter(Boolean).slice(0, 2).join('.')
+        : '';
+      return cls ? `${el.tagName.toLowerCase()}.${cls}` : el.tagName.toLowerCase();
+    };
+    const widgets = [
+      'button',
+      'a[href]',
+      'input',
+      'select',
+      'textarea',
+      '[role="button"]',
+      '[role="link"]',
+      '[role="checkbox"]',
+      '[role="switch"]',
+    ].join(', ');
+    const offenders: { element: string; detail: string }[] = [];
+    for (const el of document.querySelectorAll('button, [role="button"], a[href]')) {
+      const nested = [...el.querySelectorAll(widgets)];
+      if (nested.length > 0) {
+        offenders.push({
+          element: describe(el),
+          detail: `содержит интерактивные: ${nested.slice(0, 3).map(describe).join(', ')}`,
+        });
+      }
+    }
+    return offenders;
+  });
+}
+
 const format = (layout: string, offenders: Offender[]): string[] =>
   offenders.map(({ element, detail }) => `[${layout}] ${element}: ${detail}`);
 
@@ -103,6 +142,18 @@ test.describe('accessibility (#148)', () => {
     for (let index = 0; index < LAYOUT_COUNT; index += 1) {
       await switchLayout(page, index);
       problems.push(...format(`layout ${index + 1}`, (await collectOffenders(page)).unnamed));
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test('no control is nested inside another control (#178, axe nested-interactive)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+
+    const problems: string[] = [];
+    for (let index = 0; index < LAYOUT_COUNT; index += 1) {
+      await switchLayout(page, index);
+      problems.push(...format(`layout ${index + 1}`, await collectNestedInteractive(page)));
     }
     expect(problems).toEqual([]);
   });
@@ -186,6 +237,7 @@ test.describe('accessibility (#148)', () => {
     const { unnamed, tiny } = await collectOffenders(page);
     expect(format('lightbox', unnamed)).toEqual([]);
     expect(format('lightbox', tiny)).toEqual([]);
+    expect(format('lightbox', await collectNestedInteractive(page))).toEqual([]);
   });
 
   test('muted text tokens clear WCAG AA in every palette', async ({ page }) => {
@@ -299,5 +351,29 @@ test.describe('accessibility at phone width', () => {
       problems.push(...format(`layout ${index + 1}`, (await collectOffenders(page)).unnamed));
     }
     expect(problems).toEqual([]);
+  });
+
+  // Honeycomb's controls used to be 20×20 CSS px (p-1 + a 12px icon), below the
+  // WCAG 2.5.8 minimum a thumb can hit on the audit's 390px stand (#178).
+  test('honeycomb controls are at least 24x24 (WCAG 2.5.8)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+    await switchLayout(page, 2); // LAYOUT_CHIPS order: Masonry, Bento, Honeycomb…
+
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('.honeycomb-tile button')]
+        .map((button) => {
+          const rect = button.getBoundingClientRect();
+          return {
+            label: button.getAttribute('aria-label') ?? '(без имени)',
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+          };
+        })
+        .filter(({ width, height }) => width < 24 || height < 24)
+        .map(({ label, width, height }) => `${label}: ${width}×${height}`),
+    );
+
+    expect(small).toEqual([]);
   });
 });
