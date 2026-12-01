@@ -259,7 +259,7 @@ Task queue under `.agents/skills/`, all state in this repo's own git history.
 
 ## Agent skills
 
-83 skills live in `.agents/skills/` (manifest: `skills-lock.json`) — project process skills
+89 skills live in `.agents/skills/` (manifest: `skills-lock.json`) — project process skills
 plus upstream sets (mattpocock/skills, tech-leads-club, single-repo skills). They are loaded
 by the `skill` tool through their `description` frontmatter. Only `.agents/skills/` is used —
 not `.opencode/skills/` or `.claude/skills/`.
