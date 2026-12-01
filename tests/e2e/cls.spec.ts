@@ -36,6 +36,10 @@ test('the first data render does not shift the gallery column', async ({ page })
   await expect(page.locator('.obs-photo-card').first()).toBeVisible();
   await page.waitForTimeout(500);
 
+  // An observer that failed to register would leave `__clsShifts` unset and the
+  // assertion below would silently read 0 — guard the instrument itself.
+  await expect(page.evaluate(() => Array.isArray(window.__clsShifts))).resolves.toBe(true);
+
   const cls = await page.evaluate(() => (window.__clsShifts ?? []).reduce((sum, value) => sum + value, 0));
 
   // Lighthouse treats CLS <= 0.1 as "good" and its `layout-shifts` audit passes
