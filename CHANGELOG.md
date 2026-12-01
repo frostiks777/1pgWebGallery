@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.9.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.5...v1.9.0) (2026-12-01)
+
+
+### Features
+
+* **gallery:** фокус-точка на фото для кропа плитки ([#143](https://github.com/frostiks777/1pgWebGallery/issues/143)) ([0318364](https://github.com/frostiks777/1pgWebGallery/commit/0318364537fcd9684cbeb9645f5c861522945dd9))
+* **gallery:** фокус-точка на фото для кропа плитки ([#143](https://github.com/frostiks777/1pgWebGallery/issues/143)) ([31eb693](https://github.com/frostiks777/1pgWebGallery/commit/31eb6933aa9a904fe5e5714061ea2acbb5f4e960))
+
+
+### Bug Fixes
+
+* **video-stream:** не ронять процесс при обрыве клиента в потоке видео ([#59](https://github.com/frostiks777/1pgWebGallery/issues/59)) ([dc30d04](https://github.com/frostiks777/1pgWebGallery/commit/dc30d044e6db0213b85f761e25bebab6fcc74685))
+* **video-stream:** не ронять процесс при обрыве клиента в потоке видео ([#59](https://github.com/frostiks777/1pgWebGallery/issues/59)) ([57fde15](https://github.com/frostiks777/1pgWebGallery/commit/57fde1597e7deaa63d029ee883b4458d8374448f))
+
 ## [1.8.5](https://github.com/frostiks777/1pgWebGallery/compare/v1.8.4...v1.8.5) (2026-12-01)
 
 
