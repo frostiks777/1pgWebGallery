@@ -59,7 +59,19 @@
   // Закреплённая модель провайдера в этом файле пережила бы смену провайдера и
   // уронила бы прогон: `-m google/...` не спасает от пина `opencode/...` внутри
   // субагента. Локально субагенты работают на `model` выше.
-  "agents": {
+  // Права агентов — ключ `agent` (singular) и V1-форма `permission`. Так их
+  // применяют оба рантайма сразу:
+  //  * CI — GitHub-экшен ставит OpenCode v1 (`releases/latest` = v1.19.6), он
+  //    читает только `agent`; ключ `agents` (v2-форма) v1 молча игнорирует —
+  //    старый блок `agents.explore.permission` в CI не действовал вовсе, — а
+  //    native V2 `permissions` v1 отвергает с "V2 permissions are not supported
+  //    by OpenCode V1" (прогон 46725128425);
+  //  * локальная OpenCode v2 читает `agent` через слой совместимости:
+  //    `opencode debug config` переводит правила в native
+  //    `agents.<id>.permissions`, и `opencode debug agents` показывает те же
+  //    deny.
+  // Поэтому одна V1-форма задаёт права и в headless-CI, и в локальных сессиях.
+  "agent": {
     // Исследовательский субагент: только чтение и веб. Нет edit/bash/task,
     // чтобы случайно ничего не править.
     "explore": {
@@ -74,6 +86,22 @@
         "edit": "deny",
         "bash": "deny",
         "task": "deny",
+        "external_directory": "deny"
+      }
+    },
+    // Основной агент и general работают и в headless-CI (`opencode github run`),
+    // где интерактивный запрос разрешения (`ask`) подтвердить некому: попытка
+    // прочитать каталог вне workspace висела до `timeout-minutes` и убивала
+    // аудит без разбора и сводки (#114). `deny` делает поведение
+    // детерминированным, остальные действия у этих агентов остаются по
+    // умолчанию.
+    "build": {
+      "permission": {
+        "external_directory": "deny"
+      }
+    },
+    "general": {
+      "permission": {
         "external_directory": "deny"
       }
     }
