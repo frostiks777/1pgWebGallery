@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.11.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.10.0...v1.11.0) (2026-12-02)
+
+
+### Features
+
+* **gallery:** set Justified as the default layout ([149d80f](https://github.com/frostiks777/1pgWebGallery/commit/149d80f7ca92ae74bd500a469d7f7b41f2772ae7))
+
+
+### Bug Fixes
+
+* **gallery:** JustifiedLayout overflow fix and set Justified as default ([e7c15e6](https://github.com/frostiks777/1pgWebGallery/commit/e7c15e6c405cd73b2cf382b1b585a6db0975b681))
+* **gallery:** prevent JustifiedLayout rows from overflowing container width ([21b02cd](https://github.com/frostiks777/1pgWebGallery/commit/21b02cdfaf2327480738eac6208a36dae56ed444))
+
 ## [1.10.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.6...v1.10.0) (2026-12-02)
 
 
