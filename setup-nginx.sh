@@ -85,7 +85,7 @@ cat > /etc/nginx/sites-available/photo-gallery << EOF
 server {
     listen 80;
     listen [::]:80;
-    server_name $DOMAIN www.$DOMAIN;
+    server_name $DOMAIN;
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -146,7 +146,7 @@ if [ "$SETUP_SSL" = "y" ]; then
     fi
 
     echo -e "${GREEN}Получение SSL сертификата...${NC}"
-    certbot --nginx -d $DOMAIN -d www.$DOMAIN
+    certbot --nginx -d $DOMAIN
 else
     echo -e "${YELLOW}SSL пропущен. Полный конфиг из nginx.conf ставится только"
     echo -e "  вместе с сертификатом: он ссылается на /etc/letsencrypt/live/$DOMAIN/,${NC}"

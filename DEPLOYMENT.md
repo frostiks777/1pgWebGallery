@@ -163,7 +163,7 @@ upstream photo_gallery {
 server {
     listen 80;
     listen [::]:80;
-    server_name your-domain.com www.your-domain.com;
+    server_name your-domain.com;
 
     access_log /var/log/nginx/photo-gallery.access.log;
     error_log /var/log/nginx/photo-gallery.error.log;
@@ -250,7 +250,7 @@ sudo systemctl reload nginx
 
 ### 6.1 Получение SSL сертификата (Let's Encrypt)
 ```bash
-sudo certbot --nginx -d your-domain.com -d www.your-domain.com
+sudo certbot --nginx -d your-domain.com
 ```
 
 ### 6.2 Автоматическое обновление
