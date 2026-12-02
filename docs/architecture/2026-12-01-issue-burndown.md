@@ -43,20 +43,22 @@ DSH нашёл и исправил причину CLS 0.19:
 
 | Веха | Issue | Что меняется | Статус |
 |---|---|---|---|
-| M0 | [#13](https://github.com/frostiks777/1pgWebGallery/issues/13) | e2e: зафиксировать фактическое состояние, закрыть | ⬜ |
-| M0 | [#74](https://github.com/frostiks777/1pgWebGallery/issues/74) | закрыть зонтик после детей | ⬜ |
-| M0 | [#87](https://github.com/frostiks777/1pgWebGallery/issues/87) | закрыть как superseded (#93 + #178) | ⬜ |
-| M1 | [#93](https://github.com/frostiks777/1pgWebGallery/issues/93) | SEO не считать порогом при намеренном noindex | ⬜ |
-| M1 | [#114](https://github.com/frostiks777/1pgWebGallery/issues/114) | permissions v2, deny external_directory | ⬜ |
-| M1 | [#147](https://github.com/frostiks777/1pgWebGallery/issues/147) | мёртвый `.cursor/hooks.json`, 83→86 | ⬜ |
-| M1 | [#76](https://github.com/frostiks777/1pgWebGallery/issues/76) | актуализация документации | ⬜ |
+| M0 | [#13](https://github.com/frostiks777/1pgWebGallery/issues/13) | e2e: зафиксировать фактическое состояние, закрыть | ✅ (PR #211) |
+| M0 | [#74](https://github.com/frostiks777/1pgWebGallery/issues/74) | закрыть зонтик после детей | ✅ |
+| M0 | [#87](https://github.com/frostiks777/1pgWebGallery/issues/87) | закрыть как superseded (#93 + #178) | ✅ |
+| M1 | [#93](https://github.com/frostiks777/1pgWebGallery/issues/93) | SEO не считать порогом при намеренном noindex | ✅ (PR #206) |
+| M1 | [#114](https://github.com/frostiks777/1pgWebGallery/issues/114) | permissions v2, deny external_directory | ✅ (PR #208) |
+| M1 | [#147](https://github.com/frostiks777/1pgWebGallery/issues/147) | мёртвый `.cursor/hooks.json`, 83→89 | ✅ (PR #210) |
+| M1 | [#76](https://github.com/frostiks777/1pgWebGallery/issues/76) | актуализация документации | 🔄 (PR) |
 | M1 | [#30](https://github.com/frostiks777/1pgWebGallery/issues/30) | `www` и сертификат | ⏸️ owner |
-| M2 | [#202](https://github.com/frostiks777/1pgWebGallery/issues/202) | CLS-срез #119 | 🔄 DSH, PR #203 |
-| M2 | [#119](https://github.com/frostiks777/1pgWebGallery/issues/119) | зонтик CLS/perf; после #202 остаётся unused/legacy JS | 🔄 DSH (CLS-часть) |
-| M2 | [#178](https://github.com/frostiks777/1pgWebGallery/issues/178) | nested-interactive + target-size | ⬜ |
-| M2 | #184a | постеры для видео >25 МБ (ops) | ⬜ |
-| M3 | [#59](https://github.com/frostiks777/1pgWebGallery/issues/59) | `Readable.toWeb` / abort | ⬜ |
-| M3 | [#143](https://github.com/frostiks777/1pgWebGallery/issues/143) | focus cache/API/client | ⬜ |
+| M2 | [#202](https://github.com/frostiks777/1pgWebGallery/issues/202) | CLS-срез #119 | ✅ (PR #203) |
+| M2 | [#219](https://github.com/frostiks777/1pgWebGallery/issues/219) | JS-срез #119 (`next/dynamic`, минус `framer-motion`/`Toaster`) | ✅ (PR #221) |
+| M2 | [#119](https://github.com/frostiks777/1pgWebGallery/issues/119) | зонтик CLS/perf | ✅ (perf 89/100) |
+| M2 | [#178](https://github.com/frostiks777/1pgWebGallery/issues/178) | nested-interactive + target-size (+ #218 → PR #220) | ✅ (PR #209, #220) |
+| M2 | #184a | постеры для видео >25 МБ (ops) | ⏸️ prod/ops |
+| M3 | [#59](https://github.com/frostiks777/1pgWebGallery/issues/59) | `Readable.toWeb` / abort | ✅ (PR #212) |
+| M3 | [#143](https://github.com/frostiks777/1pgWebGallery/issues/143) | focus cache/API/client (+ #215 → PR #216) | ✅ (PR #214, #216) |
+| M3 | [#223](https://github.com/frostiks777/1pgWebGallery/issues/223) | залипание крестов на 590 фото (#224 + #225) | ✅ (PR #226, #227) |
 | M3 | [#55](https://github.com/frostiks777/1pgWebGallery/issues/55) | nginx → WebDAV напрямую | ⏸️ prod |
 | M3 | [#60](https://github.com/frostiks777/1pgWebGallery/issues/60) | journald/kern.log, sysctl | ⏸️ prod |
 | M3 | [#184](https://github.com/frostiks777/1pgWebGallery/issues/184) | HEVC: решение владельца | ⏸️ owner |
@@ -131,3 +133,4 @@ DSH нашёл и исправил причину CLS 0.19:
 ## Журнал
 
 - **2026-12-01** — план зафиксирован в #204; DSH открыл #202 и PR #203 (CLS 0.1889 → 0.046, e2e 47 passed). M0 не начат.
+- **2026-12-02** — закрыты M0 (#13/#74/#87), M1 (#93/#114/#147), M2 (#202/#219/#119 — Lighthouse perf 89/100, #178/#218), M3 (#59/#143/#215, #223 → PR #226 + #227, v1.9.3); в работе PR #76, остаются owner/prod-задачи (#30, #55, #60, #184).

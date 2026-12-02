@@ -79,7 +79,7 @@ Amended — 2026-10-27 (третье): провайдер CI — OpenRouter (`op
   до 360 минут и не наслаивал прогоны;
 - `persist-credentials: false` везде, кроме интерактивного воркфлоу: там он нужен, иначе
   `git push` агента падает с «could not read Username»;
-- модель `opencode/mimo-v2.6-flash-free`, ключ — в секрете `OPENCODE_API_KEY`;
+- модель `opencode/mimo-v2.6-flash-free`, ключ — в секрете `OPENCODE_API_KEY` *(устарело, см. поправки 2026-10-15 / 2026-10-27 ниже: провайдер OpenRouter, модель — Variable `OPENCODE_MODEL`, ключ — секрет `OPENROUTER_API_KEY`)*;
 - адрес стенда — в Variable `APP_URL`, не в файле.
 
 `ci.yml` и `deploy.yml` не тронуты. Аудит не дублирует `ci.yml`: `ci.yml` блокирует сборку,
@@ -198,8 +198,6 @@ Amended — 2026-10-27 (третье): провайдер CI — OpenRouter (`op
 поведение» — неверно.
 
 Связанное: #40, #44.
-
-Связанное: #40.
 
 ## Обновление 2026-10-27: провайдер — Google AI Studio
 

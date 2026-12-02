@@ -5,8 +5,9 @@ description: Work through the ai/tasks queue for this repo - resume anything in-
 
 # Continue
 
-Scheduler for this repo's single-checkout task queue. No worktrees, no other checkouts to
-coordinate with — just this working copy.
+Scheduler for this repo's task queue (`ai/tasks/`). Each agent runs in its own git
+worktree (see `AGENTS.md` → «Один checkout на сессию — это больше не так»); confirm
+`git worktree list` before editing and never switch branches in another worktree.
 
 ## Before starting
 
