@@ -59,15 +59,16 @@ function AlbumCard({
     ? photo.path
     : buildImageUrl(photo.path, 'thumbnail', photo.lastModified);
 
-  // Same transient-503 story as PhotoCard (#98): a failed card retries itself
-  // instead of staying crossed out until the page is reloaded.
+  // Same transient-503 & throttling story as PhotoCard (#98, #225): a failed
+  // card retries itself with jitter instead of staying crossed out.
   const {
     src: imageSrc,
     isLoading,
     hasError,
     onLoad: handleImageLoad,
     onError: handleImageError,
-  } = useRetryingImage(thumbnailUrl);
+    targetRef,
+  } = useRetryingImage(thumbnailUrl, { eager: index < 8 });
 
   const caption = photo.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
 
@@ -90,6 +91,7 @@ function AlbumCard({
         style={{ background: 'var(--album-mat-bg)' }}
       >
         <div
+          ref={targetRef}
           className="flex-1 overflow-hidden relative min-h-0"
           style={{ background: 'var(--album-photo-bg)' }}
         >
@@ -116,8 +118,10 @@ function AlbumCard({
                 className={`obs-thumb-crop w-full h-full object-cover transition-all duration-500 group-hover:scale-[1.03] ${
                   isLoading ? 'opacity-0' : 'opacity-100'
                 }`}
-                loading="lazy"
-                fetchPriority="high"
+                decoding="async"
+                fetchPriority={index < 4 ? 'high' : undefined}
+                width={450}
+                height={450}
                 onLoad={handleImageLoad}
                 onError={handleImageError}
               />

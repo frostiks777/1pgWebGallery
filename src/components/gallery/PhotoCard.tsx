@@ -54,15 +54,16 @@ export const PhotoCard = memo(function PhotoCard({
     [photo.path, photo.lastModified],
   );
 
-  // Temporary 503s (ffmpeg slot busy) must not park a card on "Failed to load"
-  // until a page reload — the hook retries on its own (#98).
+  // Temporary 503s (ffmpeg slot or sharp queue busy) must not park a card on
+  // "Failed to load" until a page reload — the hook throttles and retries (#98, #225).
   const {
     src: imageSrc,
     isLoading,
     hasError,
     onLoad: handleImageLoad,
     onError: handleImageError,
-  } = useRetryingImage(imageUrl);
+    targetRef,
+  } = useRetryingImage(imageUrl, { eager: index < 8 });
 
   // ── Video hover preview ───────────────────────────────────────────────────
   // When this photo has a companion video (same filename stem), hovering —
@@ -120,6 +121,7 @@ export const PhotoCard = memo(function PhotoCard({
     // control layer are siblings in a plain positioned box instead; the card
     // keeps `.obs-photo-card`, which the e2e specs select on.
     <div
+      ref={targetRef}
       className={cn('group relative', aspectClass, className)}
       onMouseEnter={armTrailer}
       onMouseLeave={disarmTrailer}
@@ -182,9 +184,8 @@ export const PhotoCard = memo(function PhotoCard({
               'obs-thumb-crop absolute inset-0 h-full w-full object-cover transition-opacity duration-300',
               isLoading ? 'opacity-0' : 'opacity-100',
             )}
-            loading="lazy"
             decoding="async"
-            fetchPriority="high"
+            fetchPriority={index < 4 ? 'high' : undefined}
             width={thumbnailSize}
             height={thumbnailSize}
             onLoad={handleImageLoad}
