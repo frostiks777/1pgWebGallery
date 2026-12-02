@@ -1,29 +1,21 @@
 # План A: ремонт рантайма — исполнение
 
+> **Исторический документ.** План A исполнен и закрыт 2026-11-16; журнал, коммиты и
+> Windows-пути ниже — запись той сессии, а не инструкция. Актуальное состояние проекта —
+> `MEMORY.md`, `AGENTS.md`, `CONTEXT.md`; действующий порядок работ — в `MEMORY.md`.
+
 **Дата старта:** 2026-11-12
 **Ветка:** `feat/plan-a-runtime-repair`
-**Worktree:** `C:\My_projects_GIT\1pg_gall-plan-a`
+**Worktree:** `C:\My_projects_GIT\1pg_gall-plan-a` (историческая запись; Windows-путь той
+сессии, сейчас работа идёт в Linux-checkout `/home/andrew/github/1pgWebGallery`)
 **База:** `main` @ `4d59e56`
 **Исходный разбор:** [`docs/architecture/2026-11-12-rewrite-vs-fix.md`](./2026-11-12-rewrite-vs-fix.md) (далее — «разбор»)
-**Статус:** A0: код готов (A0.1–A0.5, A0.6a), финальное ревью пройдено;
-PR [#129](https://github.com/frostiks777/1pgWebGallery/pull/129) смержен и
-задеплоен; follow-up #131 — PR [#132](https://github.com/frostiks777/1pgWebGallery/pull/132);
-A0.7 (deferred minors) — 6 атомарных issue закрыты, PR
-[#141](https://github.com/frostiks777/1pgWebGallery/pull/141);
-A0.6 — ops; A1.7 (кэш листинга) и A1.8 (очередь sharp) закрыты;
-A1.10a (внешний uptime) закрыт решением владельца 2026-11-16 — cron-проб
-`health.yml` достаточно; A1.10b (nginx-логи) — ops; A2 сдвинут: перед ним внеплановый трек
-[#151](https://github.com/frostiks777/1pgWebGallery/issues/151)–[#155](https://github.com/frostiks777/1pgWebGallery/issues/155)
-(2026-11-15), #151 смержен (PR
-[#156](https://github.com/frostiks777/1pgWebGallery/pull/156)), #152 смержен (PR
-[#159](https://github.com/frostiks777/1pgWebGallery/pull/159)), #154 смержен (PR
-[#160](https://github.com/frostiks777/1pgWebGallery/pull/160)), #155 смержен (PR
-[#162](https://github.com/frostiks777/1pgWebGallery/pull/162)), #153 смержен (PR
-[#163](https://github.com/frostiks777/1pgWebGallery/pull/163)) — внеплановый трек
-закрыт 2026-11-16; A2.11 (#10, PR [#164](https://github.com/frostiks777/1pgWebGallery/pull/164))
-и A2.12 (#8, PR [#165](https://github.com/frostiks777/1pgWebGallery/pull/165)) смержены
-2026-11-16; A2.13 (#166, PR [#167](https://github.com/frostiks777/1pgWebGallery/pull/167))
-смержен и проверен на проде 2026-11-16 — A2 закрыт.
+**Статус:** **план A закрыт 2026-11-16** (`docs/history/2026.md`, «2026-11-12/16 —
+«План A» закрыт»). A0.6 (#126) — ops-прогон выполнен, issue **CLOSED 2026-11-23**. A1.10b (nginx-логи с
+`$upstream_response_time` и `$upstream_cache_status` для `/api/images` и `/api/photos`) —
+**открытый пункт без issue**: решение владельца — заводить отдельный issue или не делать
+(признано необязательным для текущих задач). Внеплановый трек #151–#155, A0.7, A1.7,
+A1.8, A1.10a и A2 закрыты — подробности в журнале и карте issue ниже.
 
 ## Как читать этот файл
 
@@ -144,14 +136,14 @@ A2 (#10, #8, `/api/health`) идёт после этого трека. #151 не
     без `size` — три размера; невалидный — `400`; e2e зелёный.
   - Issue: #127.
 
-- [ ] **A0.6. Перегенерация `thumbnail` на проде.** 🔄
+- [x] **A0.6. Перегенерация `thumbnail` на проде.** ✅
   - Файлы: нет (ops).
   - Проверка: прогресс 100%, выборочный размер ~14 КБ вместо ~135 КБ, нет 5xx,
     RSS не выше baseline.
-  - Issue: #126. 2026-11-12: старые `.thumbs` на WebDAV удалены (−3,97 ГБ),
-    nginx-кэш очищен, прогон `{"size":"thumbnail"}` запущен; осталось дождаться
-    `running: false` и почистить `.data` под root (инструкция — в разделе
-    «A0: итог и передача владельцу»).
+  - Issue: #126 — **CLOSED 2026-11-23**, ops-прогон выполнен. 2026-11-12: старые
+    `.thumbs` на WebDAV удалены (−3,97 ГБ), nginx-кэш очищен, прогон
+    `{"size":"thumbnail"}` запущен; чистка `.data` под root и проверка прогресса
+    завершены владельцем в рамках закрытия issue.
 
 ### A0.7 — deferred minors из ревью A0
 
@@ -187,9 +179,11 @@ A2 (#10, #8, `/api/health`) идёт после этого трека. #151 не
 - [x] **A1.10a. Внешний uptime-пробник.** — 2026-11-16 владелец решил не
   заводить внешний сервис: проба `health.yml` раз в 15 минут с Telegram-алертом
   признана достаточной. Остаточный риск — падение самого GitHub Actions.
-- [ ] **A1.10b. nginx-логи для `/api/images` и `/api/photos`.** — отдельный
+- [ ] **A1.10b. nginx-логи для `/api/images` и `/api/photos`.** ⏸️ — отдельный
   `access_log` с `$upstream_response_time` и `$upstream_cache_status`;
-  одна ops-задача, выполняет владелец.
+  одна ops-задача, выполняет владелец. **Issue не заведён**; на 2026-12-02 это
+  открытый пункт без трекера — решение владельца: завести issue или не делать.
+  Без него метрики p95/`5xx` из раздела «Метрики» не снимаются.
 
 ### A2 — чистка, деплой-гейт, healthcheck (1–2 дня)
 
