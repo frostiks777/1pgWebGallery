@@ -127,3 +127,46 @@ test('an empty answer (no cached points at all) keeps #142’s fallback', async 
     .poll(async () => first.evaluate((el) => getComputedStyle(el).objectPosition))
     .toBe('50% 25%');
 });
+
+test('anonymous visitor behind the password gate does not POST /api/focus', async ({ page }) => {
+  let focusCalls = 0;
+
+  // Delay /api/auth slightly so the test also covers the pre-authResolved window
+  // while originalPhotos are already loading.
+  await page.route('**/api/auth', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await route.fulfill({ json: { authenticated: false, required: true } });
+  });
+  await page.route('**/api/focus', (route) => {
+    focusCalls++;
+    return route.fulfill({ status: 403, json: { error: 'Forbidden' } });
+  });
+
+  await page.goto('/');
+  await expect(page.getByLabel('Пароль').first()).toBeVisible();
+  await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+  await page.waitForTimeout(500);
+
+  expect(focusCalls).toBe(0);
+});
+
+test('authenticated visitor behind the password gate still fetches /api/focus', async ({ page }) => {
+  let focusCalls = 0;
+
+  await page.route('**/api/auth', (route) =>
+    route.fulfill({ json: { authenticated: true, required: true } }),
+  );
+  await page.route('**/api/focus', (route) => {
+    focusCalls++;
+    return route.fulfill({ json: { points: { [LANDSCAPE_PATH]: [0.3, 0.2] } } });
+  });
+
+  await page.goto('/');
+
+  const focused = page.locator(`.obs-photo-card img[src*="${LANDSCAPE_PHOTO}"]`).first();
+  await expect(focused).toBeVisible();
+  await expect.poll(() => focusCalls).toBeGreaterThan(0);
+  await expect
+    .poll(async () => focused.evaluate((el) => getComputedStyle(el).objectPosition))
+    .toBe('30% 20%');
+});
