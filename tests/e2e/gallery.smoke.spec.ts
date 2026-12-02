@@ -107,4 +107,17 @@ test.describe('gallery smoke', () => {
     const mediumSrc = await mediumImage.getAttribute('src');
     expect(mediumSrc).toMatch(/[?&]v=4-\d+/);
   });
+
+  test('switches to Justified and Editorial layouts and renders photo cards', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+
+    await page.getByRole('button', { name: /Justified/i }).click();
+    await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+    expect(await page.locator('.obs-photo-card').count()).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: /Editorial/i }).click();
+    await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+    expect(await page.locator('.obs-photo-card').count()).toBeGreaterThan(0);
+  });
 });

@@ -4,6 +4,8 @@ export { HoneycombLayout } from './HoneycombLayout';
 export { WaveLayout } from './WaveLayout';
 export { MinimalismLayout } from './MinimalismLayout';
 export { AlbumLayout } from './AlbumLayout';
+export { JustifiedLayout } from './JustifiedLayout';
+export { EditorialLayout } from './EditorialLayout';
 export { Lightbox } from './Lightbox';
 export {
   GalleryChrome,

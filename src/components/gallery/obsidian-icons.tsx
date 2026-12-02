@@ -113,6 +113,27 @@ export function IconAlbum(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function IconJustified(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Ic size={16} {...props}>
+      <rect x="3" y="4" width="10" height="7" />
+      <rect x="15" y="4" width="6" height="7" />
+      <rect x="3" y="13" width="6" height="7" />
+      <rect x="11" y="13" width="10" height="7" />
+    </Ic>
+  );
+}
+
+export function IconEditorial(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Ic size={16} {...props}>
+      <rect x="3" y="3" width="18" height="8" />
+      <rect x="3" y="14" width="11" height="7" />
+      <rect x="16" y="14" width="5" height="7" />
+    </Ic>
+  );
+}
+
 export function IconLogin(props: SVGProps<SVGSVGElement>) {
   return (
     <Ic size={18} {...props}>
