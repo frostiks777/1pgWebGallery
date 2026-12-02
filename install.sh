@@ -139,8 +139,8 @@ RestartSec=10
 TimeoutStartSec=60
 TimeoutStopSec=30
 
-StandardOutput=syslog
-StandardError=syslog
+StandardOutput=journal
+StandardError=journal
 SyslogIdentifier=photo-gallery
 
 LimitNOFILE=65535
