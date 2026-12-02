@@ -13,7 +13,7 @@
 #   1. комментарий не от бота — иначе агент ответит на свой же ответ и получится
 #      петля (ответ агента цитирует текст пользователя, а значит может содержать
 #      `/oc` снова);
-#   2. автор — владелец, участник или контрибьютор: репозиторий публичный, позвать
+#   2. автор — владелец, участник или коллаборатор: репозиторий публичный, позвать
 #      агента может кто угодно с правом комментировать, а каждый вызов тратит минуты
 #      Actions и лимит провайдера, поэтому круг вызывающих ограничен;
 #   3. в тексте есть команда `/oc` или `/opencode` в начале строки или после пробела.
@@ -50,10 +50,9 @@ jobs:
       github.event.sender.type != 'Bot' &&
       github.event.comment.user.type != 'Bot' &&
       (
-        contains(github.event.comment.author_association, 'OWNER') ||
-        contains(github.event.comment.author_association, 'MEMBER') ||
-        contains(github.event.comment.author_association, 'COLLABORATOR') ||
-        contains(github.event.comment.author_association, 'CONTRIBUTOR')
+        github.event.comment.author_association == 'OWNER' ||
+        github.event.comment.author_association == 'MEMBER' ||
+        github.event.comment.author_association == 'COLLABORATOR'
       ) &&
       (
         startsWith(github.event.comment.body, '/oc') ||
@@ -114,7 +113,7 @@ jobs:
           echo "Модель агента: openrouter/$OPENCODE_MODEL"
 
       - name: Run OpenCode
-        uses: anomalyco/opencode/github@latest
+        uses: anomalyco/opencode/github@2c14fc5586fe0b88e5c04732d2e846769cc35671 # latest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # OpenRouter, а не Google AI Studio: там бесплатный тир даёт

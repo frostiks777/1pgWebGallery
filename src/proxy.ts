@@ -6,8 +6,10 @@ import { NextRequest, NextResponse } from 'next/server';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const rateMap = new Map<string, { count: number; ts: number }>();
-const RATE_LIMIT  = parseInt(process.env.API_RATE_LIMIT  || '3000',  10); // requests per window
-const RATE_WINDOW = parseInt(process.env.API_RATE_WINDOW || '60000', 10); // ms (default: 1 min)
+const authRateMap = new Map<string, { count: number; ts: number }>();
+const RATE_LIMIT      = parseInt(process.env.API_RATE_LIMIT      || '3000',  10); // requests per window
+const AUTH_RATE_LIMIT = parseInt(process.env.API_AUTH_RATE_LIMIT || '10',    10); // login attempts per window
+const RATE_WINDOW     = parseInt(process.env.API_RATE_WINDOW     || '60000', 10); // ms (default: 1 min)
 
 // How many IPs we keep before sweeping the entries whose window has rolled
 // over. Without it the map grows by one entry per new IP for as long as the
@@ -15,33 +17,58 @@ const RATE_WINDOW = parseInt(process.env.API_RATE_WINDOW || '60000', 10); // ms 
 const RATE_MAP_MAX = parseInt(process.env.API_RATE_MAP_MAX || '10000', 10);
 
 /**
- * Drop only entries that are already past their window.
- *
- * Deliberately NOT a blanket "clear everything" on a timer: resetting live
- * counters hands an abuser a fresh quota every sweep. Entries inside their
- * window are the whole point of the limiter and must survive.
+ * Drop entries past their window, then enforce RATE_MAP_MAX as a hard ceiling
+ * by evicting the oldest entries if a flood of distinct IPs arrives inside a
+ * single window (#253).
  */
-function sweepExpired(now: number): void {
-  if (rateMap.size <= RATE_MAP_MAX) return;
+function sweepMap(map: Map<string, { count: number; ts: number }>, now: number): void {
+  if (map.size <= RATE_MAP_MAX) return;
   const cutoff = now - RATE_WINDOW;
-  for (const [ip, entry] of rateMap) {
-    if (entry.ts < cutoff) rateMap.delete(ip);
+  for (const [ip, entry] of map) {
+    if (entry.ts < cutoff) map.delete(ip);
+  }
+  if (map.size <= RATE_MAP_MAX) return;
+  for (const ip of map.keys()) {
+    map.delete(ip);
+    if (map.size <= RATE_MAP_MAX) break;
   }
 }
 
-function checkRateLimit(ip: string): boolean {
+function checkBucket(
+  map: Map<string, { count: number; ts: number }>,
+  ip: string,
+  limit: number,
+): boolean {
   const now   = Date.now();
-  const entry = rateMap.get(ip) ?? { count: 0, ts: now };
+  const entry = map.get(ip) ?? { count: 0, ts: now };
   if (now - entry.ts > RATE_WINDOW) {
     entry.count = 0;
     entry.ts    = now;
   }
   entry.count++;
-  rateMap.set(ip, entry);
+  map.set(ip, entry);
   // Sweep after the write: the current IP's entry was just refreshed, so it is
   // never the one deleted.
-  sweepExpired(now);
-  return entry.count <= RATE_LIMIT;
+  sweepMap(map, now);
+  return entry.count <= limit;
+}
+
+/**
+ * Resolve the client IP from the trusted proxy hop (#253).
+ *
+ * nginx sets X-Real-IP from $remote_addr and appends $remote_addr to
+ * X-Forwarded-For ($proxy_add_x_forwarded_for). Reading the first hop of
+ * X-Forwarded-For let any client spoof an arbitrary IP and bypass the limiter.
+ */
+function getClientIp(req: NextRequest): string {
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const hops = forwarded.split(',').map((h) => h.trim()).filter(Boolean);
+    if (hops.length > 0) return hops[hops.length - 1];
+  }
+  return 'unknown';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,8 +99,17 @@ function checkApiAuth(req: NextRequest): boolean {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function proxy(req: NextRequest) {
-  const forwarded = req.headers.get('x-forwarded-for');
-  const ip = forwarded?.split(',')[0]?.trim() ?? 'unknown';
+  const ip = getClientIp(req);
+
+  // Tight per-IP throttle on password login (#253): the global 3000 req/min
+  // budget is sized for gallery browsing, not for brute-force protection.
+  const isAuthPost = req.nextUrl.pathname === '/api/auth' && req.method === 'POST';
+  if (isAuthPost && !checkBucket(authRateMap, ip, AUTH_RATE_LIMIT)) {
+    return NextResponse.json(
+      { error: 'Too Many Requests' },
+      { status: 429, headers: { 'Retry-After': '60' } },
+    );
+  }
 
   // Exempt on purpose: one gallery page pulls dozens of thumbnails through this
   // route, so a per-IP budget trips on ordinary browsing — the "Too Many
@@ -83,7 +119,7 @@ export function proxy(req: NextRequest) {
   const isImageGetRequest =
     req.nextUrl.pathname.startsWith('/api/images') && req.method === 'GET';
 
-  if (!isImageGetRequest && !checkRateLimit(ip)) {
+  if (!isImageGetRequest && !checkBucket(rateMap, ip, RATE_LIMIT)) {
     return NextResponse.json(
       { error: 'Too Many Requests' },
       { status: 429, headers: { 'Retry-After': '60' } },

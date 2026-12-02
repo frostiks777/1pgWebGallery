@@ -32,9 +32,17 @@ permissions:
 
 jobs:
   triage:
-    # Только задачи, заведённые человеком: issue, открытое ботом (например,
-    # release-please), не должно будить агента и тратить минуты Actions.
-    if: github.event.sender.type != 'Bot' && github.event.issue.user.type != 'Bot'
+    # Только задачи от владельца/участников репозитория: репозиторий публичный,
+    # без проверки author_association любой внешний пользователь мог бы открыть
+    # issue и запустить агента с OPENROUTER_API_KEY и OIDC-токеном (#251).
+    if: |
+      github.event.sender.type != 'Bot' &&
+      github.event.issue.user.type != 'Bot' &&
+      (
+        github.event.issue.author_association == 'OWNER' ||
+        github.event.issue.author_association == 'MEMBER' ||
+        github.event.issue.author_association == 'COLLABORATOR'
+      )
     runs-on: ubuntu-latest
     # Зависший прогон агента не должен держать раннер до дефолтных 360 минут.
     timeout-minutes: 15
@@ -60,7 +68,7 @@ jobs:
           echo "Модель агента: openrouter/$OPENCODE_MODEL"
 
       - name: Run OpenCode
-        uses: anomalyco/opencode/github@latest
+        uses: anomalyco/opencode/github@2c14fc5586fe0b88e5c04732d2e846769cc35671 # latest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # OpenRouter, а не Google AI Studio: там бесплатный тир даёт
