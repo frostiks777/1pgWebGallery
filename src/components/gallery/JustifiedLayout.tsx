@@ -26,8 +26,9 @@ function targetRowHeightForWidth(containerWidth: number): number {
 }
 
 interface JustifiedRow {
-  items: { photo: Photo; index: number; width: number }[];
+  items: { photo: Photo; index: number; ratio: number; width: number }[];
   height: number;
+  isLastRow: boolean;
 }
 
 function packRows(
@@ -49,17 +50,19 @@ function packRows(
     const availableWidth = Math.max(1, containerWidth - totalGap);
     const naturalRowHeight = availableWidth / ratioSum;
 
-    // Keep the final incomplete row at a comfortable height instead of
-    // stretching a single trailing photo to 100% width.
+    // Never clamp height above naturalRowHeight: forcing a taller row makes
+    // sum(ratio * height) + gaps exceed containerWidth and overflow right.
     const height = isLastRow
       ? Math.min(naturalRowHeight, targetHeight * 1.15)
-      : Math.max(120, Math.min(naturalRowHeight, targetHeight * 1.55));
+      : Math.min(naturalRowHeight, targetHeight * 1.55);
 
     rows.push({
       height,
+      isLastRow,
       items: current.map((item) => ({
         photo: item.photo,
         index: item.index,
+        ratio: item.ratio,
         width: item.ratio * height,
       })),
     });
@@ -71,6 +74,21 @@ function packRows(
     const photo = photos[i];
     const defaultRatio = panoramaSet.has(photo.path) ? 2.4 : 1.5;
     const ratio = ratios[photo.path] ?? defaultRatio;
+
+    // If adding this item overshoots containerWidth, flush before it when the
+    // current row is already closer to targetHeight than the overcrowded row.
+    if (current.length > 0) {
+      const nextRatioSum = ratioSum + ratio;
+      const nextGap = GAP_PX * current.length;
+      const nextProjectedWidth = nextRatioSum * targetHeight + nextGap;
+      if (nextProjectedWidth > containerWidth) {
+        const currentHeight = Math.max(1, containerWidth - GAP_PX * (current.length - 1)) / ratioSum;
+        const nextHeight = Math.max(1, containerWidth - nextGap) / nextRatioSum;
+        if (Math.abs(currentHeight - targetHeight) <= Math.abs(nextHeight - targetHeight)) {
+          flush(false);
+        }
+      }
+    }
 
     current.push({ photo, index: i, ratio });
     ratioSum += ratio;
@@ -146,11 +164,15 @@ export function JustifiedLayout({
           className="flex w-full"
           style={{ gap: `${GAP_PX}px`, height: `${Math.round(row.height)}px` }}
         >
-          {row.items.map(({ photo, index, width }) => (
+          {row.items.map(({ photo, index, ratio, width }) => (
             <div
               key={photo.path}
-              className="h-full shrink-0"
-              style={{ width: `${Math.floor(width)}px` }}
+              className={row.isLastRow ? 'h-full shrink-0 max-w-full' : 'h-full min-w-0'}
+              style={
+                row.isLastRow
+                  ? { width: `${Math.floor(width)}px` }
+                  : { flexGrow: ratio, flexShrink: 1, flexBasis: 0 }
+              }
             >
               <PhotoCard
                 photo={photo}

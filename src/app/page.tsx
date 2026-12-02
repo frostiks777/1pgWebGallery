@@ -15,7 +15,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import {
   TooltipProvider,
 } from '@/components/ui/tooltip';
-import { MasonryLayout } from '@/components/gallery/MasonryLayout';
+import { JustifiedLayout } from '@/components/gallery/JustifiedLayout';
 import {
   GalleryChrome,
   GalleryCountRow,
@@ -32,12 +32,12 @@ import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
 // chunk despite never running on initial `/` load; importing each module
 // directly (bypassing `@/components/gallery`) lets Turbopack emit separate
 // async chunks.
+const MasonryLayout = dynamic(() => import('@/components/gallery/MasonryLayout').then((m) => m.MasonryLayout));
 const BentoLayout = dynamic(() => import('@/components/gallery/BentoLayout').then((m) => m.BentoLayout));
 const HoneycombLayout = dynamic(() => import('@/components/gallery/HoneycombLayout').then((m) => m.HoneycombLayout));
 const WaveLayout = dynamic(() => import('@/components/gallery/WaveLayout').then((m) => m.WaveLayout));
 const MinimalismLayout = dynamic(() => import('@/components/gallery/MinimalismLayout').then((m) => m.MinimalismLayout));
 const AlbumLayout = dynamic(() => import('@/components/gallery/AlbumLayout').then((m) => m.AlbumLayout));
-const JustifiedLayout = dynamic(() => import('@/components/gallery/JustifiedLayout').then((m) => m.JustifiedLayout));
 const EditorialLayout = dynamic(() => import('@/components/gallery/EditorialLayout').then((m) => m.EditorialLayout));
 const Lightbox = dynamic(() => import('@/components/gallery/Lightbox').then((m) => m.Lightbox), { ssr: false });
 
@@ -90,7 +90,7 @@ function layoutCountLabel(layout: CollageLayout): string {
     case 'editorial':
       return 'EDITORIAL';
     default:
-      return 'MASONRY';
+      return 'JUSTIFIED';
   }
 }
 
@@ -199,12 +199,12 @@ export default function GalleryPage() {
           try {
             const raw = localStorage.getItem('obsidian:mode');
             // 'empire' is the retired layout this replaces — falls back to masonry.
-            return raw && isValidLayout(raw) ? (raw as CollageLayout) : 'masonry';
+            return raw && isValidLayout(raw) ? (raw as CollageLayout) : 'justified';
           } catch {
-            return 'masonry';
+            return 'justified';
           }
         },
-        server: 'masonry',
+        server: 'justified',
         write: (next) => {
           try {
             localStorage.setItem('obsidian:mode', next);
@@ -874,7 +874,7 @@ export default function GalleryPage() {
       case 'album':      return <AlbumLayout      {...commonProps} />;
       case 'justified':  return <JustifiedLayout  {...commonProps} />;
       case 'editorial':  return <EditorialLayout  {...commonProps} />;
-      default:           return <MasonryLayout    {...commonProps} />;
+      default:           return <JustifiedLayout  {...commonProps} />;
     }
   }, [layout, visiblePhotos, handlePhotoClick, handleHidePhoto, handleDeletePhoto, panoramaPaths, handleTogglePanorama, coverPaths, handleToggleCover]);
 
