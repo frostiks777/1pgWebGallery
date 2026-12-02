@@ -254,7 +254,7 @@ jobs:
           fi
 
       - name: Run OpenCode
-        uses: anomalyco/opencode/github@latest
+        uses: anomalyco/opencode/github@2c14fc5586fe0b88e5c04732d2e846769cc35671 # latest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Пушить агент не может (прав на запись нет), но если попытается —
