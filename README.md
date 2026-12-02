@@ -36,11 +36,14 @@ The maintainer's own instance runs at **https://ap-p-g.duckdns.org/** (Ubuntu, ~
 | Layout | Look |
 |---|---|
 | **Masonry** | Pinterest-style staggered grid |
-| **Bento** | Asymmetric card grid, four-column rhythm on wide screens |
 | **Honeycomb** | Hexagonal pattern |
-| **Wave** | Wavy arrangement with varying vertical offsets |
-| **Minimalism** (Минимализм) | Clean list, thumbnail beside filename, monospace metadata |
+| **Minimal** (Минимализм) | Clean list, thumbnail beside filename, monospace metadata |
 | **Album** | Print-inspired: warm paper, white mat frames, lowercase captions |
+| **Justified** (default) | Full-width rows at a shared height; photos keep their natural aspect ratio instead of being cropped |
+| **Editorial** | Magazine-style spreads: full-width hero frames for covers/panoramas, alternating asymmetric, paired and single spreads |
+
+> **Bento** and **Wave** are hidden from the layout switcher (their components and icons stay in
+> the codebase), and **Justified** is the default layout.
 
 **Lightbox** — zoom in/out, keyboard navigation (`←` `→`), thumbnail strip, download,
 and hide / delete / cover controls without leaving the viewer.
@@ -63,14 +66,15 @@ and folders.
 **UI** — dark and light themes, WebDAV connection indicator in the header (green when the
 server responds, red on load errors, gray in demo mode, pulsing while loading), film-grain
 overlay for a tactile paper feel, smooth scroll-to-top, batch thumbnail generation with a
-progress bar, Framer Motion animations, responsive from phone to desktop.
+progress bar, CSS-driven animations and transitions, responsive from phone to desktop.
 
 ---
 
 ## 🚀 Quick Start
 
-**Requires Node.js `>=20.9.0`** (set in `package.json` `engines`) and either
-[Bun](https://bun.sh) or Node.
+**Requires Node.js `>=20.9.0`** (set in `package.json` `engines`) and
+**[Bun](https://bun.sh)** — the only supported package manager. `npm`, `npm run` and `npx`
+are refused outright by `devEngines`; see [Scripts](#-scripts) below.
 
 ```bash
 git clone https://github.com/frostiks777/1pgWebGallery.git
@@ -115,7 +119,7 @@ Skip the `.env.local` step entirely to explore the bundled demo photos.
 
 ### Environment variables
 
-All sixteen variables the app reads, with the defaults baked into the code.
+All seventeen variables the app reads, with the defaults baked into the code.
 [`.env.example`](./.env.example) lists the same set with inline comments.
 
 | Variable | Default | Purpose |
@@ -127,20 +131,22 @@ All sixteen variables the app reads, with the defaults baked into the code.
 | `WEBDAV_LOGON_PASSWORD` | — | Gallery password gate. Empty → gallery is open |
 | `WEBDAV_COLOCATED_CACHE` | `true` | Write thumbnails to a `.thumbs-v2/` folder next to the photos on WebDAV. Set `false` to keep them local only |
 | `COLOCATED_THUMBS_DIR` | `.thumbs-v2` | Name of that co-located folder |
-| `CACHE_DIR` | `<cwd>/.data` | Local thumbnails **and** per-folder settings — see the warning below |
-| `VIDEO_PREVIEW_MAX_MB` | `300` | Skip poster extraction above this size |
+| `CACHE_DIR` | `<cwd>/.data` | Local cache and per-folder settings: flat `*.webp` thumbnails, `dir-meta/`, `focus/`, `transcoded/` — see the warning below |
+| `VIDEO_PREVIEW_MAX_MB` | `300` | Videos above this size get a PNG placeholder instead of an on-request poster |
 | `FFMPEG_TIMEOUT_MS` | `90000` | Hard wall-clock ceiling for an ffmpeg run; the child is SIGKILLed past it |
 | `FFPROBE_TIMEOUT_MS` | `30000` | Ceiling for the ffmpeg/ffprobe availability probe |
 | `VIDEO_DOWNLOAD_TIMEOUT_MS` | `120000` | How long to wait for a video from WebDAV before giving up |
 | `API_SECRET_TOKEN` | — | Require `Authorization: Bearer <token>` on API routes. Empty → auth off |
 | `API_RATE_LIMIT` | `3000` | Requests per IP per window |
+| `API_AUTH_RATE_LIMIT` | `10` | Separate per-IP login-attempt limit for `POST /api/auth` per window |
 | `API_RATE_WINDOW` | `60000` | Rate-limit window in ms |
 | `API_RATE_MAP_MAX` | `10000` | Distinct IPs kept by the in-memory rate limiter before sweeping expired entries |
 
 > ⚠️ **`CACHE_DIR` is state, not scratch space.** Besides thumbnails it holds
 > `.data/dir-meta/<folder>.json` — your hidden photos, panorama marks and folder covers.
 > Deleting the directory resets the gallery to its defaults. On a server it must live
-> **outside** the deploy directory so `rsync --delete` cannot wipe it.
+> **outside** the deploy directory so `rsync --delete` cannot wipe it. `focus/` and
+> `transcoded/` are derived caches and safe to delete; `dir-meta/` is the owner's state.
 
 ### Image optimization
 
@@ -164,7 +170,8 @@ A batch-generation button pre-renders every thumbnail with a progress bar.
 
 Playback is **native `<video>` streaming** through `/api/video-stream` — a true byte-range
 proxy to WebDAV, so seeking works and the file is never fully downloaded. In demo mode the
-route redirects to the static file instead. No transcoding is involved in playback.
+route redirects to the static file instead. Playback itself triggers no transcoding; when an
+offline H.264 copy exists (see below), the route serves that cached copy transparently.
 
 A photo gains a video when a **companion video with the same stem** sits next to it:
 
@@ -175,13 +182,17 @@ IMG_0042.jpg  +  IMG_0042.mp4   →  one gallery card that plays the clip
 Recognised extensions: `.mp4`, `.mov`, `.webm`, `.mkv`, `.m4v`, `.avi`.
 
 A video **without** a companion photo is still listed, using an extracted poster frame as its
-"photo". That poster is the only thing ffmpeg is used for — **ffmpeg and ffprobe are
-optional**. If they are missing, video posters silently degrade and the app logs a loud
-warning; everything else keeps working.
+"photo". ffmpeg/ffprobe are **optional** and are used for two things: poster extraction, and an
+**offline nightly HEVC → H.264 batch** (`POST /api/video-transcode`, results cached under
+`$CACHE_DIR/transcoded/`, i.e. `.data/transcoded/` by default) that lets browsers without an
+HEVC decoder play the clip. On-demand transcoding was rejected (#184): a single 4K HEVC clip
+costs minutes on the 1-core server. If ffmpeg is missing, video posters degrade silently and
+the app logs a loud warning; a poster request for such a video returns `501`.
 
 `VIDEO_PREVIEW_MAX_MB` (default 300) caps **poster extraction only**, so one huge file cannot
-stall a single-core server. It does not limit playback. Videos over the cap return `413` for a
-poster and `501` when ffmpeg is unavailable.
+stall a single-core server. It does not limit playback. Videos over the cap are not an error:
+the poster endpoint returns `200` with a PNG play-icon placeholder (an `<img>` cannot read a
+`413`), and the real frame appears after the batch job (`POST /api/images/generate`).
 
 ---
 
@@ -196,12 +207,16 @@ the password.
 
 - **Rate limit** — in-memory, per IP, `API_RATE_LIMIT` requests per `API_RATE_WINDOW`
   milliseconds; over the limit you get `429` and a `Retry-After: 60`. It resets on server
-  restart, and a multi-instance deployment would need a shared store instead.
+  restart, and a multi-instance deployment would need a shared store instead. Password login
+  has its own tighter bucket: `API_AUTH_RATE_LIMIT` (default `10`) attempts per window for
+  `POST /api/auth`.
 - **Bearer token** — set `API_SECRET_TOKEN` and every API request must carry
   `Authorization: Bearer <token>`; without it you get `401`. Comparison is constant-time.
   Leave it empty on a trusted network to keep the API open.
-- **`/api/images` is exempt from the rate limit**, because a single gallery view issues many
-  thumbnail requests.
+- **Exceptions.** `GET /api/images` is exempt from the rate limit, because a single gallery
+  view issues many thumbnail requests (the batch job `POST /api/images/generate` is *not*
+  exempt — it starts heavy background work). `/api/health` is public: it skips the bearer
+  check so an external monitor does not need the token, while the rate limit still applies.
 
 Good practice: never commit `.env.local` (already gitignored), use app passwords, give the
 gallery its own folder, and use HTTPS endpoints.
@@ -216,24 +231,28 @@ gallery its own folder, and use HTTPS endpoints.
 ├── ai/                   # inbox.md + task queue for the agent loop
 ├── docs/                 # adr/ (decisions), agents/ (issue workflow, glossary)
 ├── public/demo-photos/   # bundled demo set used without WebDAV
-├── scripts/              # notify.ps1 (toast), lighthouse-summary.mjs
+├── scripts/              # notify.ps1 (toast), bench-sharp.mjs, lighthouse-summary.mjs,
+│                         # telegram-autostart-smoke.mjs
 ├── telegram-bot/         # personal bot bridge: approvals and notifications
 ├── tests/e2e/            # Playwright smoke specs
-├── .data/                # local thumbnails + dir-meta (gitignored, do not delete)
+├── .data/                # state: thumbnails, dir-meta, focus, transcoded (gitignored, do not delete)
 ├── src/
 │   ├── proxy.ts          # Next.js 16 proxy: rate limit + bearer auth for /api/*
 │   ├── app/
 │   │   ├── page.tsx      # the whole gallery page (client)
 │   │   ├── layout.tsx
 │   │   ├── globals.css
-│   │   └── api/          # auth, covers, folders, hidden, images(+generate),
-│   │                     # panoramas, photos(+delete), video-stream, webdav/test
+│   │   └── api/          # auth, covers, folders, focus, health, hidden, images(+generate),
+│   │                     # panoramas, photos(+delete), video-stream, video-transcode,
+│   │                     # webdav/test
 │   ├── components/
-│   │   ├── gallery/      # six layouts, PhotoCard, Lightbox, GalleryChrome,
-│   │   │                 # types.ts, obsidian-icons, masonry-patterns
+│   │   ├── gallery/      # six visible layouts (Bento/Wave kept in code), PhotoCard,
+│   │   │                 # Lightbox, GalleryChrome, types.ts, obsidian-icons,
+│   │   │                 # masonry-patterns
 │   │   └── ui/           # shadcn/ui + Radix
 │   ├── hooks/
-│   └── lib/              # webdav, auth, dir-meta, ffmpeg, videoExt, photo-meta, utils
+│   └── lib/              # webdav, auth, dir-meta, focus, ffmpeg, transcodePaths,
+│                         # posterPlaceholder, davThumbIndex, videoExt, photo-meta, utils
 ├── LICENSE
 └── package.json
 ```
@@ -307,8 +326,10 @@ On a laptop the specs can time out on a cold start even though the app itself is
 `rsync --delete` will destroy your gallery settings on the next deploy.
 
 Step-by-step setup — server prerequisites, Nginx, SSL, systemd and one-time CI configuration —
-is in **[DEPLOYMENT.md](./DEPLOYMENT.md)**. Installation walkthrough: **[INSTALL.md](./INSTALL.md)**.
-Post-deploy verification: **[CHECKLIST.md](./CHECKLIST.md)**.
+is in **[DEPLOYMENT.md](./DEPLOYMENT.md)** (the actual, CI-first path: [§10](./DEPLOYMENT.md#10-cicd-github-actions)).
+**[INSTALL.md](./INSTALL.md)** is legacy: it describes the old server-side build and is superseded
+by DEPLOYMENT.md §10. **[CHECKLIST.md](./CHECKLIST.md)** is a historical local checklist, not a
+post-deploy verification step.
 
 ---
 
@@ -322,11 +343,14 @@ An OpenCode agent runs in this repository through GitHub Actions, via the GitHub
 | [`opencode.yml`](./.github/workflows/opencode.yml) | `/oc` or `/opencode` comment in an issue or PR | `contents`, `pull-requests`, `issues`, `id-token`: write | carries out a request: investigate, fix, open a PR |
 | [`opencode-triage.yml`](./.github/workflows/opencode-triage.yml) | an issue opened by a human | `contents`: read; `issues`, `id-token`: write | comments with a breakdown of the task |
 | [`opencode-review.yml`](./.github/workflows/opencode-review.yml) | a PR opened or updated by a human | `contents`: read; `pull-requests`, `id-token`: write | leaves review comments |
-| [`opencode-audit.yml`](./.github/workflows/opencode-audit.yml) | schedule `17 6 * * *` or manual dispatch | `contents`: read; `issues`, `id-token`: write | runs `eslint`/`tsc` and Lighthouse, opens issues for findings |
+| [`opencode-audit.yml`](./.github/workflows/opencode-audit.yml) | schedule `17 6 * * *` or manual dispatch | `contents`: read; `issues`: write | runs `eslint`/`tsc` and Lighthouse, opens issues for findings |
 
-`id-token: write` is required in all four: the action exchanges an OIDC token for a token of
+`id-token: write` is required in **three** of the four workflows (`opencode.yml`,
+`opencode-triage.yml`, `opencode-review.yml`): the action exchanges an OIDC token for a token of
 the `opencode-agent` GitHub App, and without it the agent's permissions resolve to `none`.
-`opencode-audit.yml` deliberately does not request `pull-requests` — it writes issues only.
+`opencode-audit.yml` is the exception — it runs on the runner's own token
+(`use_github_token: true`) and asks only for `contents: read` + `issues: write`, deliberately not
+`pull-requests` because it writes issues only. See the 2026-12-02 amendment in ADR-0004.
 
 Runs are visible in the **Actions** tab. Audit reports are kept as artifacts
 (`code-audit-report`, `lighthouse-report`) for 30 days.
@@ -345,7 +369,9 @@ Worth knowing:
   filtered out, so the agent can never answer itself in a loop.
 - PRs opened by bots (including release-please) skip auto-review, which saves Actions minutes.
 - The agent is forbidden from pushing to `main` and from merging PRs — because a push to `main`
-  deploys to production. Humans merge.
+  deploys to production. Humans merge. This ban is **textual, not enforced**: branch protection
+  on `main` is absent (checked 2026-12-02: `404 Branch not protected`), so the only real barrier
+  is to enable it in repository settings yourself (ADR-0004, amendment 2026-12-02).
 - Auto-triage produces a draft task breakdown; the final decision is always yours.
 
 ---
@@ -357,11 +383,10 @@ Worth knowing:
 - **Language:** [TypeScript 5](https://www.typescriptlang.org/)
 - **Styling:** [Tailwind CSS 4](https://tailwindcss.com/)
 - **Components:** [shadcn/ui](https://ui.shadcn.com/) + [Radix UI](https://www.radix-ui.com/)
-- **Animation:** [Framer Motion](https://www.framer.com/motion/)
+- **Animation:** CSS transitions/keyframes (no JS animation library is imported)
 - **Icons:** [Lucide React](https://lucide.dev/)
 - **WebDAV:** [webdav](https://github.com/perry-mitchell/webdav-client)
 - **Images:** [sharp](https://sharp.pixelplumbing.com/)
-- **Validation:** [Zod](https://zod.dev/), [Sonner](https://sonner.emilkowal.dev/) toasts
 - **Tests:** [Playwright](https://playwright.dev/)
 
 ---
@@ -370,11 +395,11 @@ Worth knowing:
 
 | Document | What's in it |
 |---|---|
-| [INSTALL.md](./INSTALL.md) | Step-by-step installation on Ubuntu 22 |
-| [DEPLOYMENT.md](./DEPLOYMENT.md) | Nginx, SSL, systemd, CI/CD setup |
-| [PERFORMANCE.md](./PERFORMANCE.md) | What was optimised, and what is still worth doing |
-| [MIGRATION.md](./MIGRATION.md) | Old → unified image endpoint guide |
-| [CHECKLIST.md](./CHECKLIST.md) | Post-deployment verification |
+| [INSTALL.md](./INSTALL.md) | Legacy: historical server-side install on Ubuntu 22 (superseded by DEPLOYMENT.md §10) |
+| [DEPLOYMENT.md](./DEPLOYMENT.md) | Nginx, SSL, systemd, CI/CD setup, health monitoring |
+| [PERFORMANCE.md](./PERFORMANCE.md) | Legacy: historical optimisation notes; current numbers come from the CI audit/Lighthouse workflow |
+| [MIGRATION.md](./MIGRATION.md) | Legacy: old → unified image endpoint migration guide (history only) |
+| [CHECKLIST.md](./CHECKLIST.md) | Legacy: historical local checklist (pre-CI) |
 | [AGENTS.md](./AGENTS.md) | Guide for AI agents working in this repository |
 | [MEMORY.md](./MEMORY.md) | Project state between sessions |
 | [CONTEXT.md](./CONTEXT.md) | Domain glossary |
@@ -408,16 +433,19 @@ MIT — see [LICENSE](./LICENSE).
 из вашего WebDAV-хранилища. Базы данных нет, фотографии никуда не копируются — галерея
 хранит только миниатюры и ваши собственные настройки по папкам.
 
-- **6 макетов**: Masonry, Bento, Honeycomb, Wave, Minimalism, Album
+- **6 макетов**: Masonry, Honeycomb, Minimal, Album, Justified (по умолчанию), Editorial;
+  Bento и Wave скрыты из панели переключения (код сохранён)
 - **Лайтбокс** с зумом, навигацией по клавиатуре, полоской миниатюр и скачиванием
 - **Видео**: файлы с тем же именем, что и фото, воспроизводятся в карточке; ролик без парного
-  фото показывается как отдельный элемент. ffmpeg нужен только для постера и не обязателен
+  фото показывается как отдельный элемент. ffmpeg нужен для постеров и ночного транскода
+  HEVC→H.264 (`/api/video-transcode`, `.data/transcoded`) и не обязателен; для видео сверх
+  `VIDEO_PREVIEW_MAX_MB` отдаётся PNG-заглушка, а не ошибка
 - **Управление фото**: скрытие, удаление в два шага (сначала с восстановлением), выбор
   обложек папки, пометка панорам
 - **Навигация по папкам** с хлебными крошками и превью-обложками
 - **Сортировка** по имени и дате, для фото и для папок
-- **Защита**: пароль на галерею (`WEBDAV_LOGON_PASSWORD`), bearer-токен и лимит запросов для
-  API (`API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_RATE_WINDOW`)
+- **Защита**: пароль на галерею (`WEBDAV_LOGON_PASSWORD`), bearer-токен и лимиты запросов для
+  API (`API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_AUTH_RATE_LIMIT`, `API_RATE_WINDOW`)
 - **Демо-режим**: без переменных `WEBDAV_*` показываются встроенные примеры фото
 - **Тёмная и светлая тема**
 - **Оптимизация**: WebP через sharp в трёх размерах, двухуровневый кеш, ленивая загрузка,
@@ -431,9 +459,10 @@ MIT — see [LICENSE](./LICENSE).
 перезапуск systemd-юнита. **`next build` на сервере запускать нельзя** — это вызывало
 повторяющиеся OOM-киллы на машине с ~800 МБ RAM.
 
-Подробнее: [DEPLOYMENT.md](./DEPLOYMENT.md) (развёртывание), [INSTALL.md](./INSTALL.md)
-(установка), [PERFORMANCE.md](./PERFORMANCE.md) (оптимизация), [AGENTS.md](./AGENTS.md)
-(правила работы для агентов).
+Подробнее: [DEPLOYMENT.md](./DEPLOYMENT.md) (развёртывание, CI-first установка — §10),
+[INSTALL.md](./INSTALL.md) (легаси: устаревшая серверная сборка),
+[PERFORMANCE.md](./PERFORMANCE.md) (легаси: исторические оптимизации),
+[AGENTS.md](./AGENTS.md) (правила работы для агентов).
 
 ---
 
