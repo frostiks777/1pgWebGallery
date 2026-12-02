@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.12.0...v1.13.0) (2026-12-02)
+
+
+### Features
+
+* **gallery:** independent per-folder sort with date-desc default ([7be6081](https://github.com/frostiks777/1pgWebGallery/commit/7be6081b65968007401145ef2162cb8843d61a08))
+
 ## [1.12.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.11.1...v1.12.0) (2026-12-02)
 
 
