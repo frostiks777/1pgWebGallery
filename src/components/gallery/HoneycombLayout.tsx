@@ -2,9 +2,9 @@
 
 import { useMemo, useEffect, useState } from 'react';
 import { Photo } from './types';
-import { EyeOff, Trash2, RectangleHorizontal, Star } from 'lucide-react';
+import { EyeOff, Trash2, RectangleHorizontal, Star, Play } from 'lucide-react';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { thumbFocusStyle } from '@/lib/thumbFocus';
+import { isStandaloneVideo, thumbFocusStyle } from '@/lib/thumbFocus';
 import { useRetryingImage } from './useRetryingImage';
 
 interface HoneycombLayoutProps {
@@ -96,9 +96,20 @@ function HoneycombCard({
           className="absolute inset-0 z-[1] cursor-pointer"
         />
         {hasError ? (
-          <div className="flex h-full w-full items-center justify-center bg-black/80 text-xl text-white/60">
-            ✕
-          </div>
+          isStandaloneVideo(photo) ? (
+            <div
+              data-testid="video-error-fallback"
+              className="flex h-full w-full items-center justify-center bg-[#141418]"
+            >
+              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#3a3a44] bg-[#222228]">
+                <Play className="h-5 w-5 translate-x-0.5 fill-[#e9e4d9] text-[#e9e4d9]" />
+              </div>
+            </div>
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-black/80 text-xl text-white/60">
+              ✕
+            </div>
+          )
         ) : (
           <img
             src={imageSrc}

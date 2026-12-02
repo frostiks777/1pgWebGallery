@@ -505,8 +505,11 @@ export async function GET(request: NextRequest) {
         if (err instanceof VideoTooLargeError) {
           return posterPlaceholderResponse();
         }
+        // Keep playable videos from turning into a broken-photo cross when
+        // ffmpeg fails on a single clip (#237); short cache lets a later batch
+        // or retry pick up a real frame.
         console.error('[Images] poster extraction failed:', err);
-        return NextResponse.json({ error: 'Poster generation failed' }, { status: 500 });
+        return posterPlaceholderResponse();
       } finally {
         releasePosterSlot();
       }

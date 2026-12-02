@@ -2,10 +2,10 @@
 
 import { useMemo } from 'react';
 import { Photo } from './types';
-import { EyeOff, Trash2, RectangleHorizontal, Star } from 'lucide-react';
+import { EyeOff, Trash2, RectangleHorizontal, Star, Play } from 'lucide-react';
 import { useRetryingImage } from './useRetryingImage';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { thumbFocusStyle } from '@/lib/thumbFocus';
+import { isStandaloneVideo, thumbFocusStyle } from '@/lib/thumbFocus';
 
 interface AlbumLayoutProps {
   photos: Photo[];
@@ -128,12 +128,23 @@ function AlbumCard({
             </>
           )}
           {hasError && (
-            <div
-              className="absolute inset-0 flex items-center justify-center text-2xl"
-              style={{ color: 'var(--album-caption)' }}
-            >
-              ✕
-            </div>
+            isStandaloneVideo(photo) ? (
+              <div
+                data-testid="video-error-fallback"
+                className="absolute inset-0 flex items-center justify-center bg-[#141418]"
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#3a3a44] bg-[#222228]">
+                  <Play className="h-5 w-5 translate-x-0.5 fill-[#e9e4d9] text-[#e9e4d9]" />
+                </div>
+              </div>
+            ) : (
+              <div
+                className="absolute inset-0 flex items-center justify-center text-2xl"
+                style={{ color: 'var(--album-caption)' }}
+              >
+                ✕
+              </div>
+            )
           )}
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300 flex items-end justify-end p-1.5 invisible opacity-0 group-hover:visible group-hover:opacity-100">
             <span className="text-xs font-mono text-white/80">
