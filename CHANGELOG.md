@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.4](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.3...v1.9.4) (2026-12-02)
+
+
+### Bug Fixes
+
+* **gallery:** не отправлять POST /api/focus анонимно при password gate ([#232](https://github.com/frostiks777/1pgWebGallery/issues/232)) ([ee09d04](https://github.com/frostiks777/1pgWebGallery/commit/ee09d0458e1558769a1e161119a71af5951ba0e7))
+* **gallery:** не отправлять POST /api/focus анонимно при password gate ([#232](https://github.com/frostiks777/1pgWebGallery/issues/232)) ([4b349b4](https://github.com/frostiks777/1pgWebGallery/commit/4b349b48c7a3bf78cce205e16383bf27dab7a284))
+* **images:** починить обрезанную PNG-заглушку видеопостера и центрировать видео-плитки ([#230](https://github.com/frostiks777/1pgWebGallery/issues/230)) ([57226ff](https://github.com/frostiks777/1pgWebGallery/commit/57226ff9d11df290b6f04e77e3d63ef515afa28a))
+* **images:** починить обрезанную PNG-заглушку видеопостера и центрировать видео-плитки ([#230](https://github.com/frostiks777/1pgWebGallery/issues/230)) ([54d1e8c](https://github.com/frostiks777/1pgWebGallery/commit/54d1e8c08521be45599c26181e0685d015aaca4c))
+
 ## [1.9.3](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.2...v1.9.3) (2026-12-02)
 
 
