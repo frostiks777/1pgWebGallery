@@ -61,6 +61,7 @@ function LightboxTrailer({ src, zoom }: { src: string; zoom: number }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [codecUnsupported, setCodecUnsupported] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const codecCheckTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -104,27 +105,67 @@ function LightboxTrailer({ src, zoom }: { src: string; zoom: number }) {
     setFailed(true);
   };
 
-  if (failed) return null;
+  const handleRetry = () => {
+    setFailed(false);
+    setLoaded(false);
+    setCodecUnsupported(false);
+    setRetryCount((c) => c + 1);
+  };
+
   return (
     <>
-      <video
-        src={src}
-        controls
-        autoPlay
-        playsInline
-        preload="metadata"
-        className={`absolute max-h-full max-w-full object-contain transition-opacity duration-300 ${
-          codecUnsupported || !loaded ? 'opacity-0' : 'opacity-100'
-        }`}
-        style={{ transform: `scale(${zoom})` }}
-        onLoadedData={() => setLoaded(true)}
-        onPlaying={(event) => scheduleCodecCheck(event.currentTarget)}
-        onError={(event) => handleVideoError(event.currentTarget)}
-      />
+      {!failed && (
+        <video
+          key={retryCount}
+          src={src}
+          controls
+          autoPlay
+          playsInline
+          preload="metadata"
+          className={`absolute max-h-full max-w-full object-contain transition-opacity duration-300 ${
+            codecUnsupported || !loaded ? 'opacity-0' : 'opacity-100'
+          }`}
+          style={{ transform: `scale(${zoom})` }}
+          onLoadedData={() => setLoaded(true)}
+          onPlaying={(event) => scheduleCodecCheck(event.currentTarget)}
+          onError={(event) => handleVideoError(event.currentTarget)}
+        />
+      )}
+      {!loaded && !failed && !codecUnsupported && (
+        <div className="pointer-events-none absolute inset-0 z-[5] flex items-end justify-center pb-8">
+          <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 text-xs text-white/90 backdrop-blur-sm">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber)]" />
+            <span>Загрузка видео…</span>
+          </div>
+        </div>
+      )}
+      {failed && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-3 bg-black/70 p-6 text-center text-white"
+        >
+          <p className="text-base font-medium">Не удалось загрузить видео</p>
+          <p className="max-w-md text-sm text-white/70">
+            Проверьте соединение и повторите попытку — либо скачайте файл напрямую.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button variant="outline" onClick={handleRetry}>
+              Повторить
+            </Button>
+            <a
+              href={src}
+              download
+              className="rounded-md border border-white/30 px-4 py-2 text-sm transition-colors hover:bg-white/10"
+            >
+              Скачать видео
+            </a>
+          </div>
+        </div>
+      )}
       {codecUnsupported && (
         <div
           role="alert"
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/70 p-6 text-center text-white"
+          className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-3 bg-black/70 p-6 text-center text-white"
         >
           <p className="text-base font-medium">Видео не воспроизводится в этом браузере</p>
           <p className="max-w-md text-sm text-white/70">
