@@ -40,8 +40,8 @@ TimeoutStartSec=60
 TimeoutStopSec=30
 
 # Логирование
-StandardOutput=syslog
-StandardError=syslog
+StandardOutput=journal
+StandardError=journal
 SyslogIdentifier=photo-gallery
 
 # Ограничения ресурсов
