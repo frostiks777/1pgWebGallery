@@ -1,7 +1,7 @@
 'use client';
 
-import type { FormEvent, ReactNode } from 'react';
-import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Sheet,
@@ -42,6 +42,7 @@ import {
 } from './obsidian-icons';
 
 export type SortOption = 'name-asc' | 'name-desc' | 'date-asc' | 'date-desc';
+export type MediaFilter = 'all' | 'video' | 'covers';
 
 /** WebDAV / source indicator for header subtitle */
 export type WebDavIndicator = 'demo' | 'connected' | 'disconnected' | 'pending';
@@ -470,9 +471,31 @@ export function GalleryChrome({
     </div>
   );
 
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 80) {
+        setHeaderHidden(false);
+      } else if (y > lastScrollY.current + 12 && y > 120) {
+        setHeaderHidden(true);
+      } else if (y < lastScrollY.current - 12) {
+        setHeaderHidden(false);
+      }
+      lastScrollY.current = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   return (
     <header
-      className="sticky top-0 z-50 border-b border-[var(--rule)]"
+      className={cn(
+        'sticky top-0 z-50 border-b border-[var(--rule)] transition-transform duration-300',
+        headerHidden ? '-translate-y-full' : 'translate-y-0',
+      )}
       style={{
         background: 'var(--header-bg)',
         backdropFilter: 'blur(14px)',
@@ -595,19 +618,96 @@ export function GalleryCountRow({
   layoutLabel,
   sortLine,
   sortArrow,
+  folderTitle,
+  mediaFilter = 'all',
+  onMediaFilterChange,
+  hasVideos = false,
+  hasCovers = false,
+  searchQuery = '',
+  onSearchQueryChange,
 }: {
   photoCount: number;
   layoutLabel: string;
   sortLine: string;
   sortArrow: string;
+  folderTitle?: string;
+  mediaFilter?: MediaFilter;
+  onMediaFilterChange?: (filter: MediaFilter) => void;
+  hasVideos?: boolean;
+  hasCovers?: boolean;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
 }): ReactNode {
+  const showFilters = Boolean(onMediaFilterChange && (hasVideos || hasCovers));
   return (
-    <div className="gallery-grid-shell mt-5 pt-1 pb-1">
-      <div className="flex items-center gap-3 text-xs font-mono uppercase tracking-[0.18em] text-[var(--obs-muted)]">
+    <div className="gallery-grid-shell mt-5 pt-1 pb-1 space-y-2.5">
+      {folderTitle && (
+        <h2
+          className="text-2xl sm:text-3xl tracking-tight text-[var(--fg)] leading-tight"
+          style={{ fontFamily: 'var(--serif)' }}
+        >
+          {folderTitle}
+        </h2>
+      )}
+      <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono uppercase tracking-[0.18em] text-[var(--obs-muted)]">
         <span className="min-w-0 shrink whitespace-normal sm:whitespace-nowrap">
           {photoCount} фото · {layoutLabel} · {sortLine} {sortArrow}
         </span>
         <span className="h-px min-w-[2rem] flex-1 bg-[var(--rule)]" aria-hidden />
+        {showFilters && onMediaFilterChange && (
+          <div className="flex items-center gap-1" role="group" aria-label="Фильтр медиа">
+            {(
+              [
+                { value: 'all', label: 'Все', show: true },
+                { value: 'video', label: 'Видео', show: hasVideos },
+                { value: 'covers', label: 'Обложки', show: hasCovers },
+              ] as const
+            )
+              .filter((item) => item.show)
+              .map(({ value, label }) => {
+                const active = mediaFilter === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onMediaFilterChange(value)}
+                    className={cn(
+                      'rounded-[var(--r-sm)] px-2 py-0.5 text-xs font-mono normal-case tracking-normal transition-colors border',
+                      active
+                        ? 'border-[var(--amber-border)] bg-[var(--amber-tint)] text-[var(--amber)] font-semibold'
+                        : 'border-[var(--surface-border)] bg-[var(--surface-0)] text-[var(--obs-muted)] hover:text-[var(--fg)]',
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+          </div>
+        )}
+        {onSearchQueryChange && (
+          <label className="relative flex items-center w-[150px] sm:w-[180px]">
+            <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[var(--obs-muted)]" aria-hidden />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchQueryChange(e.target.value)}
+              placeholder="Поиск…"
+              aria-label="Поиск фото по имени"
+              className="h-7 w-full rounded-[var(--r-sm)] border border-[var(--surface-border)] bg-[var(--surface-0)] pl-7 pr-6 font-sans text-xs normal-case tracking-normal text-[var(--fg)] placeholder:text-[var(--obs-muted-dim)] outline-none focus:border-[var(--amber-border)]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchQueryChange('')}
+                className="absolute right-1.5 text-[var(--obs-muted)] hover:text-[var(--fg)]"
+                aria-label="Очистить поиск"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </label>
+        )}
       </div>
     </div>
   );
