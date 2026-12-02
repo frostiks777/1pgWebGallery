@@ -139,6 +139,7 @@ export async function testWebDAVConnection(photosDir: string = '/'): Promise<Con
 export interface FolderInfo {
   name: string;
   path: string;
+  lastModified?: string;
   previewPhotos: string[];
 }
 
@@ -181,6 +182,7 @@ export async function getFoldersFromDirectory(directory: string = '/'): Promise<
       .map((item: FileStat) => ({
         name: item.basename,
         path: item.filename,
+        lastModified: item.lastmod ? new Date(item.lastmod).toISOString() : undefined,
       }));
 
     baseFolders.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));

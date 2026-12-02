@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
         return {
           name: f.name,
           path: relativePath,
+          lastModified: f.lastModified,
           previewPhotos: meta.covers,
         };
       }),

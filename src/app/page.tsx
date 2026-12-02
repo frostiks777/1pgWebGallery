@@ -56,6 +56,7 @@ const VALID_OBSIDIAN_MODES: CollageLayout[] = [
 interface FolderInfo {
   name: string;
   path: string;
+  lastModified?: string;
   previewPhotos?: string[];
 }
 
@@ -110,6 +111,28 @@ function sortCountParts(opt: SortOption): { line: string; arrow: string } {
 
 function isValidLayout(raw: string): boolean {
   return VALID_OBSIDIAN_MODES.includes(raw as CollageLayout);
+}
+
+const SORT_STORAGE_KEY = 'obsidian:sortByPath';
+const DEFAULT_SORT_OPTION: SortOption = 'date-desc';
+const VALID_SORT_OPTIONS: readonly SortOption[] = ['name-asc', 'name-desc', 'date-asc', 'date-desc'];
+
+function isValidSortOption(raw: unknown): raw is SortOption {
+  return typeof raw === 'string' && VALID_SORT_OPTIONS.includes(raw as SortOption);
+}
+
+function parseSortMap(raw: string): Record<string, SortOption> {
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result: Record<string, SortOption> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (isValidSortOption(v)) result[k] = v;
+    }
+    return result;
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -236,7 +259,47 @@ export default function GalleryPage() {
   );
   const readReducedMotion = useCallback(() => reducedMotionQuery?.matches ?? false, [reducedMotionQuery]);
   const preferReducedMotion = useSyncExternalStore(subscribeReducedMotion, readReducedMotion, () => false);
-  const [sortOption, setSortOption] = useState<SortOption>('name-asc');
+
+  // Folder navigation state (declared before sort because sort is keyed by path).
+  // currentPath is relative to PHOTOS_DIR, empty string = root.
+  const [currentPath, setCurrentPath] = useState('');
+
+  // Per-folder sort lives in localStorage ('obsidian:sortByPath') as a JSON map
+  // keyed by `currentPath` ('' = root). Root and each child folder are independent
+  // and default to `date-desc`.
+  const sortStore = useMemo(
+    () =>
+      createStoredStore<string>({
+        keys: [SORT_STORAGE_KEY],
+        read: () => {
+          try {
+            return localStorage.getItem(SORT_STORAGE_KEY) ?? '{}';
+          } catch {
+            return '{}';
+          }
+        },
+        server: '{}',
+        write: (next) => {
+          try {
+            localStorage.setItem(SORT_STORAGE_KEY, next);
+          } catch {
+            /* ignore quota */
+          }
+        },
+      }),
+    [],
+  );
+  const sortMapRaw = useSyncExternalStore(sortStore.subscribe, sortStore.getSnapshot, sortStore.getServerSnapshot);
+  const sortByPath = useMemo(() => parseSortMap(sortMapRaw), [sortMapRaw]);
+  const sortOption: SortOption = sortByPath[currentPath] ?? DEFAULT_SORT_OPTION;
+  const setSortOption = useCallback(
+    (next: SortOption) => {
+      const current = parseSortMap(sortStore.getSnapshot());
+      current[currentPath] = next;
+      sortStore.set(JSON.stringify(current));
+    },
+    [sortStore, currentPath],
+  );
 
   // What the gallery renders: the API listing in the selected sort order.
   // Derived rather than stored — sorting is a pure function of two pieces of
@@ -346,9 +409,6 @@ export default function GalleryPage() {
       .catch(() => {});
   }, []);
 
-  // Folder navigation state
-  // currentPath is relative to PHOTOS_DIR, empty string = root
-  const [currentPath, setCurrentPath] = useState('');
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   // Starts true: the initial load kicks off in a mount effect, and the folder
   // spinner is what that load shows. Callers that start a load later set the
@@ -869,6 +929,16 @@ export default function GalleryPage() {
       switch (sortOption) {
         case 'name-asc':  return a.name.localeCompare(b.name, undefined, { numeric: true });
         case 'name-desc': return b.name.localeCompare(a.name, undefined, { numeric: true });
+        case 'date-asc': {
+          const ta = a.lastModified ? new Date(a.lastModified).getTime() : 0;
+          const tb = b.lastModified ? new Date(b.lastModified).getTime() : 0;
+          return ta !== tb ? ta - tb : a.name.localeCompare(b.name, undefined, { numeric: true });
+        }
+        case 'date-desc': {
+          const ta = a.lastModified ? new Date(a.lastModified).getTime() : 0;
+          const tb = b.lastModified ? new Date(b.lastModified).getTime() : 0;
+          return ta !== tb ? tb - ta : a.name.localeCompare(b.name, undefined, { numeric: true });
+        }
         default:          return a.name.localeCompare(b.name, undefined, { numeric: true });
       }
     });
