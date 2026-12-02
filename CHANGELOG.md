@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.12.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.11.1...v1.12.0) (2026-12-02)
+
+
+### Features
+
+* **lightbox:** Immersive Fluid — Этап 2 ([#276](https://github.com/frostiks777/1pgWebGallery/issues/276)) ([586d7e0](https://github.com/frostiks777/1pgWebGallery/commit/586d7e0cd48a9fd45cac4bde44a7efe87ce82f85))
+* **lightbox:** Immersive Fluid Stage 2 — swipes, zoom+pan, immersive mode, slideshow ([#276](https://github.com/frostiks777/1pgWebGallery/issues/276)) ([1c24c08](https://github.com/frostiks777/1pgWebGallery/commit/1c24c0856ec463f3c8f12d7c7cefd6a38535cc3c))
+* **ui:** Immersive Fluid — Этап 1 ([#275](https://github.com/frostiks777/1pgWebGallery/issues/275)) ([ffc81c1](https://github.com/frostiks777/1pgWebGallery/commit/ffc81c1a0317985c1950df728da130968e403da7))
+* **ui:** Immersive Fluid — Этап 3 ([#277](https://github.com/frostiks777/1pgWebGallery/issues/277)) ([e5bdf88](https://github.com/frostiks777/1pgWebGallery/commit/e5bdf8820adf09fb74424f57cbbda6a42e6e8401))
+* **ui:** Immersive Fluid Stage 1 — Russian UI, noise cleanup, touch & keyboard a11y ([#275](https://github.com/frostiks777/1pgWebGallery/issues/275)) ([1c40fed](https://github.com/frostiks777/1pgWebGallery/commit/1c40feddd971005b7e6728c3bc620852c8bc8c3d))
+* **ui:** Immersive Fluid Stage 3 — auto-hiding header, clean cards, quick filter & search ([#277](https://github.com/frostiks777/1pgWebGallery/issues/277)) ([2b86059](https://github.com/frostiks777/1pgWebGallery/commit/2b86059dfad4d50467cfd6ddc8351f5cb9e80001))
+
 ## [1.11.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.11.0...v1.11.1) (2026-12-02)
 
 
