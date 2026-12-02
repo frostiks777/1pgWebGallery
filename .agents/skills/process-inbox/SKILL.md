@@ -10,10 +10,10 @@ implement anything in this skill — that's `perform-task`'s job.
 
 ## Workspace
 
-One repo, one working copy — no worktrees, no separate state repo, unlike
-telegramdesktop/tdesktop's version of this skill. Work directly on the current branch. If
-`git status` is dirty with anything other than this skill's own edits, stop and ask before
-touching the inbox.
+State lives in this repo's `ai/tasks/` (no separate state repo). Each agent works in
+its own git worktree (see `AGENTS.md`); check `git worktree list` first and work only
+in your own checkout. If `git status` is dirty with anything other than this skill's own
+edits, stop and ask before touching the inbox.
 
 ## Read first
 

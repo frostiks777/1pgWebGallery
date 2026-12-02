@@ -138,9 +138,10 @@ the gallery. It's gitignored, and on the server it lives *outside* `release/` pr
   prompts. Keep new UI text in Russian; the e2e specs select on it (`getByLabel('Закрыть')`).
 - Card/element classes and CSS variables are `obs-`-prefixed (`.obs-photo-card`, `--obs-muted`) —
   the Playwright specs depend on that class name.
-- `.env.example` lists only 4 of the ~12 vars the code reads. Also live: `WEBDAV_LOGON_PASSWORD`,
-  `API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_RATE_WINDOW`, `WEBDAV_COLOCATED_CACHE`,
-  `COLOCATED_THUMBS_DIR`, `CACHE_DIR`, `VIDEO_PREVIEW_MAX_MB`.
+- `.env.example` lists all 16 environment variables the app reads (including
+  `WEBDAV_LOGON_PASSWORD`, `API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_RATE_WINDOW`,
+  `API_RATE_MAP_MAX`, `WEBDAV_COLOCATED_CACHE`, `COLOCATED_THUMBS_DIR`, `CACHE_DIR`,
+  `VIDEO_PREVIEW_MAX_MB`, and the three timeout vars).
 - `telegram-bot/` is a **personal, mostly-local** helper (bot bridge for approvals/notifications, zero
   deps, own `package.json`). Its scripts and `README.md` are tracked; **its state is gitignored** —
   `.env` (real bot token), `inbox.jsonl`/`outbox.jsonl`/`decisions.jsonl` (the maintainer's chat id,

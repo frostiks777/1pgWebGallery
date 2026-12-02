@@ -38,12 +38,12 @@ The maintainer's own instance runs at **https://ap-p-g.duckdns.org/** (Ubuntu, ~
 | **Masonry** | Pinterest-style staggered grid |
 | **Bento** | Asymmetric card grid, four-column rhythm on wide screens |
 | **Honeycomb** | Hexagonal pattern |
-| **Wave** | Wavy arrangement with varying rotations |
+| **Wave** | Wavy arrangement with varying vertical offsets |
 | **Minimalism** (Минимализм) | Clean list, thumbnail beside filename, monospace metadata |
 | **Album** | Print-inspired: warm paper, white mat frames, lowercase captions |
 
 **Lightbox** — zoom in/out, keyboard navigation (`←` `→`), thumbnail strip, download,
-and hide / delete / cover / panorama controls without leaving the viewer.
+and hide / delete / cover controls without leaving the viewer.
 
 **Video** — see [Videos](#-videos) below.
 
