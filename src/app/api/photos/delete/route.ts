@@ -48,6 +48,17 @@ async function deleteOne(photoPath: string): Promise<{ path: string; ok: boolean
   const client = dav();
   const errors: string[] = [];
 
+  // Confine WebDAV deletes to PHOTOS_DIR, matching /api/images, /api/video-stream,
+  // and /api/focus (#252): without this check a gallery user could pass any path
+  // readable by the WebDAV account and delete files outside the gallery root.
+  if (client) {
+    const photosDir = process.env.PHOTOS_DIR || '/Photos';
+    const normalizedPhotosDir = photosDir.endsWith('/') ? photosDir : photosDir + '/';
+    if (!photoPath.startsWith(normalizedPhotosDir)) {
+      return { path: photoPath, ok: false, error: 'Path outside PHOTOS_DIR' };
+    }
+  }
+
   // Resolve the source mtime BEFORE deleting the original: cache entries are
   // keyed by it (#128), and once the file is gone there is nothing left to ask.
   // A failed stat only costs the cache cleanup below, never the delete itself;
