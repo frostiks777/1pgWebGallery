@@ -3,6 +3,10 @@ name: apply-design
 description: Use when implementing or reviewing the approved UI redesign of «Календарь звонков» (desktop layout A, mobile layout D, light and dark themes) — any task mentioning «редизайн», «новый дизайн», «тёмная тема», «макеты», docs/design. Follow docs/design/implementation-plan.md stage by stage, keep the test contract, compare with screenshots.
 ---
 
+> **Унаследовано из курсового проекта «Календарь звонков».** К Photo Gallery не применимо:
+> в этом репозитории нет ни `docs/design/`, ни `docs/conventions.md`. Удаление скилла — фаза
+> чистки (см. `AGENTS.md` → «Agent skills»); до неё не использовать.
+
 # Apply design (A + D, light/dark)
 
 Скилл для внедрения утверждённого дизайна. Источник истины — папка `docs/design/`.

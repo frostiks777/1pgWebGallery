@@ -3,6 +3,10 @@ name: apply-design-v2
 description: Use when implementing or reviewing redesign v2 of «Календарь звонков» — palette «Мята и солнце», live pastel background, glass cards, booking views «Дни»/«Неделя», mobile wizard, manage booking page, organizer panel screens, private bookings list, slots in host time zone. Triggers — «дизайн v2», «редизайн v2», «мята и солнце», «живой фон», «мастер записи», «страница управления встречей», docs/design/v2, ADR-0022/0023/0024. Follow docs/design/v2/implementation-plan.md stage by stage.
 ---
 
+> **Унаследовано из курсового проекта «Календарь звонков».** К Photo Gallery не применимо:
+> в этом репозитории нет ни `docs/design/v2/`, ни ADR-0022/0023/0024. Удаление скилла — фаза
+> чистки (см. `AGENTS.md` → «Agent skills»); до неё не использовать.
+
 # Apply design v2
 
 Источник истины — `docs/design/v2/`. Старый скилл `apply-design` описывает v1 и для этой работы не используется.

@@ -1,6 +1,6 @@
 ---
 name: interview
-description: Use when a task is large, ambiguous, or touches public API/UX/architecture — «сделай фичу X», «добавь авторизацию», «выбери библиотеку», «как лучше…». Before writing any code, ask 3–7 clarifying questions (цель/не-цели, пользователи, ограничения, edge-cases, success-criteria) через `question(...)` или в чате. Skip only for trivial mechanical fixes (1 file, well-defined outcome).
+description: Use when a task is large, ambiguous, or touches public API/UX/architecture — «сделай фичу X», «добавь авторизацию», «выбери библиотеку», «как лучше…». Before writing any code, ask 3–7 clarifying questions (цель/не-цели, пользователи, ограничения, edge-cases, success-criteria) через `ask_user_question` (DSH) или в чате. Skip only for trivial mechanical fixes (1 file, well-defined outcome).
 ---
 
 # Interview
@@ -26,7 +26,9 @@ description: Use when a task is large, ambiguous, or touches public API/UX/archi
 ## Алгоритм
 
 1. **Прочитай контекст проекта** до первого вопроса — `AGENTS.md`, `MEMORY.md`, `CONTEXT.md` (глоссарий), релевантный ADR в `docs/adr/`. Это поможет задавать точечные вопросы, а не общие.
-2. **Сформулируй 3–7 вопросов**, сгруппированных по темам. Используй `question(...)` для структурированных выборов или задавай в чате для открытых вопросов.
+2. **Сформулируй 3–7 вопросов**, сгруппированных по темам. Используй `ask_user_question` для
+   структурированных выборов (это штатный инструмент DSH); если его нет в окружении — задавай
+   те же вопросы в чате. Для открытых вопросов чат подходит в любом случае.
 3. **Минимальный набор тем** (если релевантно — иначе оставь только нужное):
    - **Цель и не-цели** — что хотим получить и чего точно НЕ делаем (границы MVP).
    - **Пользователи / роли** — кто увидит результат (владелец галереи, зритель за паролем), что конкретно появится в их UI.
@@ -40,7 +42,8 @@ description: Use when a task is large, ambiguous, or touches public API/UX/archi
 
 - Не задавать вопросы, ответ на которые очевиден из `AGENTS.md`/`docs/`/кода.
 - Не задавать больше 7 вопросов за раз — пакетируй, если тем больше.
-- Не переходить к коду, пока пользователь явно не подтвердил направление («ага, делай» / выбор варианта из `question(...)`).
+- Не переходить к коду, пока пользователь явно не подтвердил направление («ага, делай» / выбор
+  варианта из `ask_user_question` либо ответ в чате).
 - Не использовать `interview` как замену `verify`: интервью — про планирование, `verify` — про контроль.
 
 ## Связанные скиллы
