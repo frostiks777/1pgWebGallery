@@ -28,10 +28,9 @@ bun's own shell handles it on Windows. CI is unaffected either way: there bun is
 installed and no workflow calls npm.
 
 **The guard needs npm ≥ 10.9.0**, where `devEngines` was introduced (npm/cli 4d57928,
-#7766). An older npm ignores the field silently and the drift comes back with no warning —
-that is why `engines.npm` is pinned in `package.json`. On such a machine, fall back to
-checking the version by hand: `bunx next --version` must equal the `next` entry in
-`bun.lock`.
+#7766). An older npm ignores the field silently and the version drift comes back with no
+warning — `package.json` has **no `engines.npm`** to fall back on, so on such a machine check
+the version by hand: `bunx next --version` must equal the `next` entry in `bun.lock`.
 
 ## 1. Install (only if needed)
 
@@ -101,7 +100,10 @@ in a sandbox, treat it as a code or environment defect - see the baseline note i
 bun run test:e2e        # or: bunx playwright test — NOT `npm run test:e2e`
 ```
 
-**This works locally** (verified 2026-11-28: `41 passed`, ~27 s). The long-standing "don't
+**This works locally** — the single canonical baseline is **`72 passed`, ~1.4 min**
+(2026-12-02, 21 specs in `tests/e2e/`). `playwright.config.ts` runs with **`retries: 2`**
+against `baseURL: http://localhost:3100`; a retry reuses the warm dev server, so an
+occasional cold-machine flake does not have to fail the run. The long-standing "don't
 run it on Andrew's laptop" note was wrong twice over:
 
 - `baseURL` was `http://127.0.0.1:3100`, and Next 16 refuses to serve dev resources
@@ -152,5 +154,6 @@ specific, honest blocker instead of a task marked done on a failing check. A cha
 `git worktree remove` refuses to run while ignored artifacts (`.next`, `node_modules`) sit in
 the worktree, and `git worktree prune` clears only the metadata — the directory survives and
 later looks like a stray copy of the project. After removing a worktree, verify the path is
-actually gone (`Test-Path <path>`); if it is still there, delete the directory. On 2026-11-18
-nine empty `1pg_gall-<task>/` folders with a leftover `.next` were found exactly this way.
+actually gone (`[ -e <path> ] || echo gone`); if it is still there, delete the directory
+(`rm -rf <path>`). On 2026-11-18, on the old Windows checkout, nine empty `1pg_gall-<task>/`
+folders with a leftover `.next` were found exactly this way.
