@@ -548,8 +548,12 @@ export default function GalleryPage() {
   // thumbnail cache has nothing to derive a focus from on the first ask:
   // /api/images writes it while the tiles' thumbnails are being generated.
   useEffect(() => {
+    // Never guess the gate state: until /api/auth answers, `isAuthenticated`
+    // is the demo-mode default and POST /api/focus returns 403 for anonymous
+    // visitors, logging a console error in Lighthouse (same pattern as #199).
+    if (!authResolved) return;
     const paths = originalPhotos.map((photo) => photo.path);
-    if (paths.length === 0) {
+    if ((authRequired && !isAuthenticated) || paths.length === 0) {
       setPhotoFocus({});
       return;
     }
@@ -608,7 +612,7 @@ export default function GalleryPage() {
       controller.abort();
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [originalPhotos]);
+  }, [authResolved, authRequired, isAuthenticated, originalPhotos]);
 
   const handleAuthSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
