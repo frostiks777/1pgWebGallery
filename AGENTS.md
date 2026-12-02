@@ -16,15 +16,16 @@ Single-maintainer project (Andrew). Read this completely before touching code.
 
 Self-hosted single-page photo gallery. Photos come from WebDAV (Nextcloud/ownCloud/Yandex.Disk/Box);
 with no `WEBDAV_*` env set it serves the bundled demo photos in `public/demo-photos/`. That demo mode
-is the default for this checkout and the mode the smoke tests run in. Six collage layouts, a
-lightbox, hide/delete/cover/panorama management, optional password gate. Production is a single
-Ubuntu box at https://ap-p-g.duckdns.org/ — no staging.
+is the default for this checkout and the mode the smoke tests run in. Six visible collage layouts
+(Masonry, Honeycomb, Minimal, Album, Justified, Editorial — Bento and Wave are hidden from the
+switcher but their components remain), a lightbox, hide/delete/cover/panorama management, optional
+password gate. Production is a single Ubuntu box at https://ap-p-g.duckdns.org/ — no staging.
 
 Next.js 16 (App Router, Turbopack) + React 19 + Tailwind 4, `webdav` client, `sharp`, Radix/shadcn
 in `src/components/ui/`, framer-motion, lucide. There is **no unit-test framework** — only
 Playwright e2e smoke tests.
 
-## Commands (verified 2026-11-28)
+## Commands (verified 2026-12-02)
 
 **bun is required.** Install it with `npm install -g bun` (an officially documented method).
 
@@ -32,12 +33,14 @@ Playwright e2e smoke tests.
 bun run dev                  # dev server on :3000
 bun run build                # production build
 bun run lint                 # ESLint
-bun run test:e2e             # Playwright smoke specs
+bun run test:e2e             # Playwright e2e; unified baseline in .agents/shared/checks.md
 bunx tsc --noEmit            # no script for this one
 ```
 
-The `package.json` scripts shell out to **`bunx`**, and `build`'s `NODE_OPTIONS='…'` prefix is
-POSIX-shell syntax — bun's own shell handles it on Windows, verified.
+`dev`, `build`, `start` and `lint` in `package.json` shell out to **`bunx`**; `test:e2e` runs
+`playwright test` and `test:plugin-smoke` runs plain `node`, still through `bun run <script>`.
+`build`'s `NODE_OPTIONS='…'` prefix is POSIX-shell syntax — bun's own shell handles it on Windows,
+verified.
 
 **Everything npm is refused, including `npx` and `npm run`** — not just `npm install`.
 `devEngines` is evaluated before `install`, `ci`, `run`, and npm's runner (`npx`) validates it
@@ -56,24 +59,26 @@ Corollary for this file: **before asserting anything about build behaviour, chec
 
 ### Checks every change goes through
 
-Ordered gate: **lint → build → e2e**, details in `.agents/shared/checks.md`.
+Ordered gate: **lint → typecheck → build → e2e**, details in `.agents/shared/checks.md`.
 
 - `bun run lint` — must not report a *new* error (baseline below).
 - `bun run build` — **no outbound network needed since A0.4**: fonts are bundled in
   `src/app/fonts/` and loaded by `next/font/local`, so the old Google Fonts fetch (and its
   build-time HTTPS requirement) is gone. If the build fails in a sandbox, it is a code or
   environment defect, not a missing font download. "Dynamic filesystem access causes tracing of the whole project" warnings do **not** occur on the version CI and prod build from (Next 16.1.3, per `bun.lock`) — the "11 baseline warnings" these docs used to list were an artifact of `npm` resolving a different Next (#36). On a newer Next inside the `^16.1.1` range they do appear; then annotate the `fs.*Sync` call with `/*turbopackIgnore: true*/` **on its argument** rather than letting tracing balloon the bundle. Note the flip side: an annotated path stops being swept into the bundle for free, so anything the app must ship at runtime (e.g. `public/logo.svg`) has to be named in `outputFileTracingIncludes` in `next.config.ts`.
-- `bun run test:e2e` — **работает локально** (проверено 2026-11-28: `41 passed` за ~27 с).
-  Прежний провал «таймаут 30 с, а приложение живое» был не в тестах, а в
-  `playwright.config.ts`: `baseURL` был `http://127.0.0.1:3100`, а Next 16 не пускает
-  dev-ресурсы (клиентские чанки, HMR-сокет) с origin, которого нет в `allowedDevOrigins`.
-  HTML отдавался, JS не грузился — скриншот выглядел нормально, а селекторы карточек
-  упирались в таймаут. Теперь `localhost` плюс `expect.timeout: 15_000` (параметр `timeout`
+- `bun run test:e2e` — **работает локально**: канонический baseline — **72 passed, ~1.4 мин**
+  (2026-12-02, 21 спека в `tests/e2e/`); единственный источник числа — `.agents/shared/checks.md`
+  (шаг 4). Playwright: `retries: 2`, `baseURL: http://localhost:3100`. Прежний провал «таймаут
+  30 с, а приложение живое» был не в тестах, а в `playwright.config.ts`: `baseURL` был
+  `http://127.0.0.1:3100`, а Next 16 не пускает dev-ресурсы (клиентские чанки, HMR-сокет) с
+  origin, которого нет в `allowedDevOrigins`. HTML отдавался, JS не грузился — селекторы карточек
+  упирались в таймаут; `localhost` плюс `expect.timeout: 15_000` это чинят (параметр `timeout`
   ограничивает тест, а ассерты живут по своему дефолту в 5 с). **Флак при этом закрыт не
   полностью:** на холодной машине первый прогон всё ещё изредка падает — первопричина
-  медленного старта не разобрана. #13 закрыт (корневая причина устранена, решение по CI
-  зафиксировано), остаток — известное ограничение, см. `.agents/shared/checks.md`. Не лечи его
-  ещё одним увеличением таймаута.
+  медленного старта не разобрана; `retries: 2` переиспользует тёплый dev-сервер, но это не
+  гарантия. #13 закрыт (корневая причина устранена, решение по CI зафиксировано), остаток —
+  известное ограничение, см. `.agents/shared/checks.md`. Не лечи его ещё одним увеличением
+  таймаута.
   `playwright.config.ts` boots its own `bunx next dev -p 3100` (`reuseExistingServer` вне
   CI, так что он не мешает твоему dev-серверу на 3000); другой адрес — через
   `PLAYWRIGHT_BASE_URL`, но **не** `127.0.0.1` — это вернёт тот же баг. НЕ поднимай
@@ -90,27 +95,44 @@ Ordered gate: **lint → build → e2e**, details in `.agents/shared/checks.md`.
 ## Layout & data flow
 
 - `src/app/page.tsx` — the entire gallery page: folder/photo state, every fetch, layout switching.
-- `src/components/gallery/` — six layouts + `PhotoCard.tsx`, `Lightbox.tsx`, `GalleryChrome.tsx`,
-  `types.ts` (`Photo` carries an optional `videoPath`), barrel `index.ts`.
-- `src/app/api/*/route.ts` — `photos`, `folders`, `images` (+ `images/generate` for the batch
-  thumbnail job), `photos/delete`, `hidden`, `panoramas`, `covers`, `auth`, `webdav/test`,
+- `src/components/gallery/` — six visible layouts (`masonry`, `honeycomb`, `minimalism` — chip
+  "Minimal", `album`, `justified`, `editorial`; `LAYOUT_CHIPS` in `GalleryChrome.tsx`), plus
+  `PhotoCard.tsx`, `Lightbox.tsx`, `GalleryChrome.tsx`, `types.ts` (`Photo` carries an optional
+  `videoPath`), barrel `index.ts`. Bento and Wave are hidden from the switcher but their components
+  and dynamic imports are kept; the default layout is `justified` — `createStoredStore` falls
+  back to it when `localStorage` is empty or invalid and uses it for the server snapshot
+  (`server: 'justified'` in `src/app/page.tsx`); `VALID_OBSIDIAN_MODES` only validates a
+  stored value.
+- `src/app/api/*/route.ts` — 14 routes: `photos`, `folders`, `images` (+ `images/generate` for the
+  batch thumbnail job), `photos/delete`, `hidden`, `panoramas`, `covers`, `focus` (per-photo crop
+  focus derived from a thumbnail), `auth`, `health` (public WebDAV probe), `webdav/test`,
   `video-stream`, `video-transcode` (nightly HEVC→H.264 batch).
 - `src/lib/` — `webdav.ts` (client + listing), `videoExt.ts`, `ffmpeg.ts`, `auth.ts`, `dir-meta.ts`,
-  `transcodePaths.ts`.
-- `src/proxy.ts` — **not** `middleware.ts`; Next.js 16 renamed the file and the export. It rate-limits
-  `/api/:path*` (in-memory, env `API_RATE_LIMIT`/`API_RATE_WINDOW`, and **`/api/images` is exempt**)
-  and enforces the optional `API_SECRET_TOKEN` bearer token. Adding a new API route automatically
-  inherits both.
+  `focus.ts`, `transcodePaths.ts`.
+- `src/proxy.ts` — **not** `middleware.ts`; Next.js 16 renamed the file and the export. It
+  rate-limits `/api/:path*` (in-memory, env `API_RATE_LIMIT`/`API_RATE_WINDOW`, plus a tighter
+  `API_AUTH_RATE_LIMIT` on `POST /api/auth`) and enforces the optional `API_SECRET_TOKEN` bearer
+  token. Exceptions: **GET `/api/images` is exempt from the rate limit** (one page pulls dozens of
+  thumbnails; POST `/api/images/generate` is still limited), and **`/api/health` is public — no
+  bearer token required**, though the rate limit does apply to it. A new API route inherits the
+  rate limit and the token check automatically unless explicitly exempted.
 - `Obsidian_Theme/` — standalone design-mockup HTML/JSX, never imported or compiled, excluded from
   eslint. A visual reference only; don't wire it into the app.
 
-### `.data/` is state, not cache
+### `.data/`: owner state vs derived caches
 
-`CACHE_DIR` defaults to `<cwd>/.data` (README's claim of `/tmp/photo-gallery-cache` is stale). It
-holds generated thumbnails **and** `.data/dir-meta/<sanitized-dir>.json` — hidden photos, panorama
-marks and up to 3 covers per folder, i.e. the user's own settings. Wiping `.data` silently resets
-the gallery. It's gitignored, and on the server it lives *outside* `release/` precisely so
-`rsync --delete` can't destroy it.
+`CACHE_DIR` defaults to `<cwd>/.data`. It mixes two things that must not be treated alike:
+
+- **Owner state** — `.data/dir-meta/<sanitized-dir>.json`: hidden photos, panorama marks and up to
+  3 covers per folder (`src/lib/dir-meta.ts`). This is the user's own settings; wiping it silently
+  resets the gallery.
+- **Derived caches** — `focus/` (per-photo crop points, `src/lib/focus.ts`), `transcoded/` (cached
+  HEVC→H.264 copies, `src/lib/transcodePaths.ts`), the flat `*.webp` thumbnails directly in `.data`
+  (`src/lib/localThumbCache.ts`), and the 30 s `listing/` folder cache. These are reproducible and
+  can be regenerated.
+
+The whole directory is gitignored, and on the server it lives *outside* `release/` precisely so
+`rsync --delete` can't destroy the owner state.
 
 ### Videos
 
@@ -118,12 +140,16 @@ the gallery. It's gitignored, and on the server it lives *outside* `release/` pr
   (true byte-range proxy in WebDAV mode, 307 to the static file in demo mode). ffmpeg is not
   involved in playback. An earlier ffmpeg-generated WebP "trailer" approach was deliberately deleted
   — don't reintroduce it.
-- ffmpeg is used only to extract a poster frame for videos (`src/lib/ffmpeg.ts`). ffmpeg/ffprobe are
-  optional: if missing, video posters silently degrade and the app logs a loud warning.
+- ffmpeg is used for **two** things: extracting a poster frame (`src/lib/ffmpeg.ts`, always from the
+  first keyframe — `POSTER_AT_SECONDS = 0`) and the **offline nightly HEVC→H.264 batch**
+  (`/api/video-transcode`). ffmpeg/ffprobe are optional: if missing, video posters silently degrade
+  to a placeholder and the app logs a loud warning; the nightly batch needs them installed.
 - `withFfmpegSlot` is a single **server-wide serialization queue** because the prod box has 1 CPU
   core. Any new ffmpeg work must go through it, or that guarantee breaks.
 - HEVC → H.264 is an **offline nightly batch**, not an on-request transcode: 4K Main10 takes
-  minutes per clip on one core (measured: 438 s for a 13 s clip), so a viewer would wait.
+  minutes per clip on one core (measured: 438 s for a 13 s clip), so a viewer would wait. On-demand
+  transcoding was measured and rejected in #184 (NOT_PLANNED on 2026-12-02: the owner installed a
+  system HEVC codec in the browser; guests without it get the download link).
   `src/app/api/video-transcode/route.ts` writes results under `.data/transcoded`, and
   `/api/video-stream` serves the cached copy transparently. The job does not schedule itself —
   a systemd timer or cron posts to the route (`DEPLOYMENT.md`); it is a route rather than a
@@ -138,10 +164,11 @@ the gallery. It's gitignored, and on the server it lives *outside* `release/` pr
   prompts. Keep new UI text in Russian; the e2e specs select on it (`getByLabel('Закрыть')`).
 - Card/element classes and CSS variables are `obs-`-prefixed (`.obs-photo-card`, `--obs-muted`) —
   the Playwright specs depend on that class name.
-- `.env.example` lists all 16 environment variables the app reads (including
-  `WEBDAV_LOGON_PASSWORD`, `API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_RATE_WINDOW`,
+- `.env.example` lists all **17** environment variables the app reads, including
+  `WEBDAV_LOGON_PASSWORD`, `API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_AUTH_RATE_LIMIT` (default 10,
+  the separate per-IP throttle for `POST /api/auth` in `src/proxy.ts`), `API_RATE_WINDOW`,
   `API_RATE_MAP_MAX`, `WEBDAV_COLOCATED_CACHE`, `COLOCATED_THUMBS_DIR`, `CACHE_DIR`,
-  `VIDEO_PREVIEW_MAX_MB`, and the three timeout vars).
+  `VIDEO_PREVIEW_MAX_MB`, and the three timeout vars.
 - `telegram-bot/` is a **personal, mostly-local** helper (bot bridge for approvals/notifications, zero
   deps, own `package.json`). Its scripts and `README.md` are tracked; **its state is gitignored** —
   `.env` (real bot token), `inbox.jsonl`/`outbox.jsonl`/`decisions.jsonl` (the maintainer's chat id,
@@ -194,7 +221,12 @@ gets it live from there.
 
 ## AI-assisted development cycle
 
-Task queue under `.agents/skills/`, all state in this repo's own git history.
+Task tracking is hybrid: small mechanical work → `ai/inbox.md` → `ai/tasks/<date>/<slug>/`
+(`task.md` + `state.yaml`), driven by `process-inbox` / `perform-task` / `continue`; large work →
+GitHub Issue first. All state lives in this repo's own git history. **The inbox/task pipeline has
+not been used in this repo in practice** — `git log` over `ai/tasks/` shows only the initial
+scaffolding, `ai/tasks/` holds no task directories today, and real work went through issues; treat
+the mechanics below as available, but not the default path.
 
 ### Один checkout на сессию — это больше не так
 
@@ -205,8 +237,11 @@ Task queue under `.agents/skills/`, all state in this repo's own git history.
 
 | Путь | Ветка | Кто |
 |---|---|---|
-| `C:\My_projects_GIT\1pg_gall` | `main` | Основной checkout: мержи, правки в `main`, чтение |
-| `C:\My_projects_GIT\1pg_gall-<задача>` | `feat/...` | Одноразовый worktree под задачу; удаляется после мержа |
+| `/home/andrew/github/1pgWebGallery` | `main` | Основной checkout: мержи, правки в `main`, чтение |
+| `/home/andrew/github/1pgWebGallery-<slug>` | `feat/...` | Task-worktree под задачу (`<repo>-<slug>`); удаляется после мержа |
+
+`git worktree list` сейчас показывает и чужие копии: `1pgWebGallery-sec-251` (ветка влита, PR #255
+закрыт) и detached-копию пула Kilo — не переключай в них ветки и не удаляй их.
 
 Правила, которые это влечёт:
 
@@ -217,7 +252,7 @@ Task queue under `.agents/skills/`, all state in this repo's own git history.
 - **Ветку нельзя занять в двух worktree одновременно** — git не даст. Освободи её честным
   `git checkout main`, потом `git worktree add <путь> <ветка>`.
 - **Новый worktree = новый checkout = нужен `install`.** `node_modules` не копируется:
-  ~500 МБ и несколько минут на `bun install --frozen-lockfile`. Для правки документации
+  ~680 МБ и несколько минут на `bun install --frozen-lockfile`. Для правки документации
   установка не нужна.
 - `.env.local` и `.data` в новый worktree **не переносятся и не должны**: `.env.local`
   gitignored, `.data` — состояние владельца конкретного деплоя.
@@ -245,6 +280,8 @@ Task queue under `.agents/skills/`, all state in this repo's own git history.
 Открытый PR — исключение: его worktree живёт до мержа. Ветку release-please можно удалять
 после мержа релизного PR — бот пересоздаст её к следующему релизу.
 
+If the inbox pipeline is used:
+
 - Route first: a large feature or bug (public API/UX, `.data` format, > ~2 files) goes to a
   GitHub Issue instead — see `## Agent behavior`. The inbox/task queue is for small, mechanical work.
   An approved plan is not an exception: it is split into atomic issues **before** the first
@@ -261,10 +298,11 @@ Task queue under `.agents/skills/`, all state in this repo's own git history.
 
 ## Agent skills
 
-89 skills live in `.agents/skills/` (manifest: `skills-lock.json`) — project process skills
-plus upstream sets (mattpocock/skills, tech-leads-club, single-repo skills). They are loaded
-by the `skill` tool through their `description` frontmatter. Only `.agents/skills/` is used —
-not `.opencode/skills/` or `.claude/skills/`.
+89 skill directories live in `.agents/skills/` — project process skills plus upstream sets
+(mattpocock/skills, tech-leads-club and others). `skills-lock.json` only pins **38** of them, all
+`source: mattpocock/skills`; it is **not** a full manifest of the directory. Skills are loaded by
+the `skill` tool through their `description` frontmatter. Only `.agents/skills/` is used — not
+`.opencode/skills/` or `.claude/skills/`.
 
 Project process skills, in the order they run:
 
@@ -274,16 +312,16 @@ Project process skills, in the order they run:
 - `interview` — 3–7 clarifying questions before non-trivial work; don't guess requirements.
 - `plan` — numbered, individually verifiable steps before code.
 - `ponytail` — prove a new dependency/abstraction is needed before adding it.
-- `tdd` — upstream skill; **there is no unit-test framework in this repo**, so today this means
-  an e2e spec first (`tests/e2e/`). Adding Vitest is a separate, undecided task.
+- `tdd` — write a failing e2e spec first (`tests/e2e/`). **There is no unit-test framework in this
+  repo**, so the project `tdd` skill is adapted to that; adding Vitest is a separate, undecided task.
 - `verify` — runs the chain from `.agents/shared/checks.md` and reports exact results.
 - `commit-push` — staging rules, Conventional Commits, push.
 - `telegram-bridge` — personal Telegram approvals (see `## Notifications`).
 
 To add a skill: create `.agents/skills/<name>/SKILL.md` with YAML frontmatter (`name` must
 equal the directory name, `description` is the trigger). `apply-design` and
-`apply-design-v2` are inherited from the course project and do not apply here — delete them
-if they get in the way.
+`apply-design-v2` are inherited from the course project and do not apply here — they carry a
+banner saying so; delete them in the cleanup phase.
 
 ## Агент в GitHub Actions
 
@@ -352,7 +390,7 @@ RPM, и суточный потолок. Локальные сессии это 
 - **Two-iteration rule:** if the same check (`bun run lint` / `bunx tsc --noEmit` /
   `bun run test:e2e` / `bun run build`) is still red after two consecutive fix attempts:
   (1) state in one sentence why the current approach is wrong, (2) state an alternative in one
-  sentence, (3) ask the user via `question(...)` which way to go.
+  sentence, (3) ask the user via `ask_user_question` which way to go.
 - If the dialog has grown and progress is zero, propose `/compact` or a fresh session with
   pointers to `AGENTS.md`, `MEMORY.md`, `CONTEXT.md`, `docs/adr/`.
 - Files are the only durable context between sessions: `AGENTS.md`, `MEMORY.md`, `CONTEXT.md`,
@@ -377,15 +415,15 @@ RPM, и суточный потолок. Локальные сессии это 
   changing `.github/workflows/*`, or anything touching the production server require an explicit
   user request — show the command and consequences first.
 - **Destructive operations** (`rm -rf`, `rsync --delete`, wiping `.data/`) — show a dry-run or
-  diff and wait for confirmation. `.data/` is user state, not cache.
+  diff and wait for confirmation. `.data/` holds owner state, not just cache.
 - **Secrets:** never write tokens/passwords into code or commits; `.env.local` stays gitignored;
   the Telegram bot token lives only in `telegram-bot/.env`.
 
-## Notifications (toast + Telegram)
+## Notifications (Telegram; Windows toast is Windows-only)
 
 Notify the user in three cases (never "just because"):
 1. **A decision is needed** — the agent hit a question/choice/blocker and is waiting
-   (`question(...)`, ambiguity, a check still red after two iterations).
+   (`ask_user_question`, ambiguity, a check still red after two iterations).
 2. **A successful release** — push done, CI/deploy went green, task finished and pushed.
 3. **Завершение задачи** — работа, о которой просил владелец, доведена до конца: одна
    короткая строка «что сделано», даже если это не релиз. Молчаливое «готово» в чате
@@ -395,16 +433,19 @@ Notify the user in three cases (never "just because"):
 DSH-сессиях нет: агент отправляет её сам, из корня репозитория —
 `node telegram-bot/notify.mjs "…" "…"`. Мост читает `TELEGRAM_PROXY` из
 `telegram-bot/.env`: прямой маршрут до `api.telegram.org` не работает, без прокси
-отправка падает в `000`/502 и ничего не доходит.
+отправка падает в `000` и ничего не доходит.
 
 Channels (either or both, same three cases):
 
-- Windows toast:
+- **Telegram — the working channel on this Linux machine.** `.agents/skills/telegram-bridge/SKILL.md`
+  (`node telegram-bot/notify.mjs "…" "…"`); the bridge reads `TELEGRAM_PROXY` from
+  `telegram-bot/.env`.
+- **Windows toast — Windows only.** On Windows:
   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/notify.ps1 "Title" "Text"`
   The script must stay UTF-8 **with BOM** (PowerShell 5.1 breaks Cyrillic otherwise) and uses
   the WinRT `Windows.UI.Notifications` type, which only `powershell.exe` 5.1 can project —
-  `pwsh` 7 fails on it.
-- Telegram: `.agents/skills/telegram-bridge/SKILL.md` (`node telegram-bot/notify.mjs ...`).
+  `pwsh` 7 fails on it. This checkout runs on Linux, so the toast is not available here; it is
+  kept for the Windows machine.
 
 Keep messages short, in Russian, no secrets.
 
@@ -434,16 +475,17 @@ Keep messages short, in Russian, no secrets.
 - All user-facing strings stay Russian; the e2e specs select on them.
 - `git push` to `main` deploys to production — don't push without a green local verify.
 
-## Known baseline issues (verified 2026-11-28 — not caused by your change)
+## Known baseline issues (verified 2026-12-02 — not caused by your change)
 
 - `bun run lint` — **0 ошибок**. Прежние 9 `react-hooks/set-state-in-effect` починены коммитом
   `8a922af` (#12) — эффекты перестроены, правило не подавлено. `continue-on-error` у шага
-  Lint в `ci.yml` снят 2026-10-15, линт в CI блокирующий.
+  Lint в `ci.yml` снят 2026-10-15, линт в CI блокирующий (ADR-0003).
 - `bunx tsc --noEmit` — **0 ошибок**: прежние 2 TS2345 в `src/app/api/video-stream/route.ts`
-  починены коммитом `4370e29`.
-- `bun run test:e2e` — **зелёный локально** (2026-12-01: `46 passed`, ~47 с). Прежний блокер
-  «не гоняем на ноутбуке» снят: причина была в `baseURL: 127.0.0.1` вместо `localhost`
-  (#13, закрыт). Остаточный флак первого прогона на холодной машине — известное ограничение,
-  записано в `.agents/shared/checks.md`; в CI e2e не возвращаем.
-- `bun run build` — **no outbound HTTPS needed** since A0.4 (fonts are local). It should emit
-  **no** Turbopack tracing warnings (#7); the 11 that used to be baseline are annotated out.
+  починены коммитом `4370e29` (#11).
+- `bun run test:e2e` — **зелёный локально**: **72 passed, ~1.4 мин** (2026-12-02; 21 спека в
+  `tests/e2e/`). Прежний блокер «не гоняем на ноутбуке» снят: причина была в `baseURL:
+  127.0.0.1` вместо `localhost` (#13, закрыт). Остаточный флак первого прогона на холодной
+  машине — известное ограничение, записано в `.agents/shared/checks.md`; в CI e2e не возвращаем.
+- `bun run build` — **no outbound HTTPS needed** since A0.4 (fonts are local). It emits **no**
+  Turbopack tracing warnings on the locked Next 16.1.3 (#7); the "11 baseline warnings" were an
+  npm-drift artifact (#36) — don't reinstate them as a baseline.

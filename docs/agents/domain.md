@@ -22,7 +22,9 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 ├── ai/                ← inbox.md + tasks/<date>/<slug>/
 ├── docs/
 │   ├── adr/           ← 0001-… + README.md (индекс) + template.md
-│   └── agents/        ← issue-tracker.md, triage-labels.md, domain.md
+│   ├── agents/        ← issue-tracker.md, triage-labels.md, domain.md, code-comments.md
+│   ├── architecture/  ← разборы и планы (`2026-11-12-*.md`, `2026-12-01-*.md`)
+│   └── history/       ← хроника проекта (`2026.md`)
 └── src/
 ```
 
@@ -36,8 +38,11 @@ If the concept you need isn't in the glossary yet, that's a signal: либо т�
 
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
 
-> _Contradicts ADR-0003 (CI: lint non-blocking + build), but worth reopening because…_
+> _Contradicts ADR-0003 (CI gate: blocking lint + build, e2e stays local), but worth reopening because…_
 
 ## Не забудь про состояние, а не кэш
 
-`.data/` — это пользовательские настройки (скрытые фото, панорамы, обложки) вместе с кэшем превью, а не воспроизводимый кэш. Никогда не предлагай «просто удалить `.data`» как способ починить что-либо.
+`.data/` смешивает **состояние владельца** (`dir-meta/`: скрытые фото, панорамы, обложки) и
+**производные кэши** (`focus/`, `transcoded/`, плоские миниатюры, кэш листинга). Производные
+можно перегенерировать, `dir-meta/` — нет: удаление сбрасывает настройки галереи. Поэтому
+никогда не предлагай «просто удалить `.data`» как способ починить что-либо.
