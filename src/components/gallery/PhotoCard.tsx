@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
 import { useRetryingImage } from './useRetryingImage';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { thumbFocusStyle } from '@/lib/thumbFocus';
+import { isStandaloneVideo, thumbFocusStyle } from '@/lib/thumbFocus';
 
 // Hover must "commit" for this long before we bother fetching a trailer —
 // avoids firing a request (and, on first view, an ffmpeg generation job)
@@ -159,13 +159,24 @@ export const PhotoCard = memo(function PhotoCard({
       />
 
       {hasError ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-black">
-          <div className="mb-2 text-2xl" aria-hidden>
-            ⚠️
+        isStandaloneVideo(photo) ? (
+          <div
+            data-testid="video-error-fallback"
+            className="absolute inset-0 flex items-center justify-center bg-[#141418]"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#3a3a44] bg-[#222228]">
+              <Play className="h-5 w-5 translate-x-0.5 fill-[#e9e4d9] text-[#e9e4d9]" />
+            </div>
           </div>
-          <p className="max-w-full truncate font-mono text-xs text-[var(--obs-muted)]">{photo.name}</p>
-          <p className="mt-1 text-xs text-red-400">Failed to load</p>
-        </div>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-black">
+            <div className="mb-2 text-2xl" aria-hidden>
+              ⚠️
+            </div>
+            <p className="max-w-full truncate font-mono text-xs text-[var(--obs-muted)]">{photo.name}</p>
+            <p className="mt-1 text-xs text-red-400">Failed to load</p>
+          </div>
+        )
       ) : (
         <>
           {isLoading && (

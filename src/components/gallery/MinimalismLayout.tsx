@@ -1,11 +1,11 @@
 'use client';
 
 import { Photo } from './types';
-import { EyeOff, Trash2, RectangleHorizontal, Star } from 'lucide-react';
+import { EyeOff, Trash2, RectangleHorizontal, Star, Play } from 'lucide-react';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
 import { cn } from '@/lib/utils';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { thumbFocusStyle } from '@/lib/thumbFocus';
+import { isStandaloneVideo, thumbFocusStyle } from '@/lib/thumbFocus';
 import { useRetryingImage } from './useRetryingImage';
 
 interface MinimalismLayoutProps {
@@ -83,9 +83,18 @@ function MinimalismRow({
       <span className="tabular-nums tracking-[0.16em]">{String(index + 1).padStart(2, '0')}{' '}</span>
       <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[var(--r-sm)] border border-[var(--surface-border)] bg-black/20 md:h-14 md:w-14">
         {hasError ? (
-          <div className="flex h-full w-full items-center justify-center text-xs text-[var(--obs-muted)]">
-            ✕
-          </div>
+          isStandaloneVideo(photo) ? (
+            <div
+              data-testid="video-error-fallback"
+              className="flex h-full w-full items-center justify-center bg-[#141418]"
+            >
+              <Play className="h-4 w-4 fill-[#e9e4d9] text-[#e9e4d9]" />
+            </div>
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-xs text-[var(--obs-muted)]">
+              ✕
+            </div>
+          )
         ) : (
           <img
             src={imageSrc}

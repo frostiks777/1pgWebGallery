@@ -155,4 +155,25 @@ test.describe('video poster placeholder (#184)', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('video')).toHaveCount(1);
   });
+
+  test('standalone video shows Play fallback instead of error cross when 503 retries exhaust (#237)', async ({ page }) => {
+    await page.clock.install();
+    await page.route('**/api/images**', (route) =>
+      route.fulfill({ status: 503, json: { error: 'Poster generation busy' } }),
+    );
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Album' }).first().click();
+
+    const cardBtn = page.getByRole('button', { name: /C1122/i }).first();
+    await expect(cardBtn).toBeVisible();
+
+    // Advance past all 6 grid retry delays (2+4+7+10+14+18 = 55s + max 2s jitter each)
+    for (let i = 0; i < 8; i++) {
+      await page.clock.runFor(12_000);
+    }
+
+    await expect(page.locator('main').getByText('✕')).toHaveCount(0);
+    await expect(page.locator('main [data-testid="video-error-fallback"]')).toHaveCount(1);
+  });
 });
