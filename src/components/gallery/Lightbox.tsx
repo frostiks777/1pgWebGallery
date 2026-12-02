@@ -188,6 +188,8 @@ function LightboxContent({
   // Transient failures retry themselves, and the «Повторить» button now really
   // re-requests: the hook rewrites the URL, because setting the same `src` back
   // on an <img> does not fire a second request (#98).
+  // Lightbox loads the single opened photo immediately without waiting behind
+  // the grid thumbnail pool (#225).
   const {
     src: imageSrc,
     isLoading,
@@ -195,7 +197,7 @@ function LightboxContent({
     onLoad: handleImageLoad,
     onError: handleImageError,
     retry: retryImage,
-  } = useRetryingImage(imageUrl);
+  } = useRetryingImage(imageUrl, { throttled: false });
 
   // Opening a photo that has a companion video plays the actual source video,
   // streamed with Range support, at full size with controls — see /api/video-stream.
