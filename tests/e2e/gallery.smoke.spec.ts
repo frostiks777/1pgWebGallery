@@ -49,15 +49,15 @@ test.describe('gallery smoke', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
-    const frameCounter = dialog.getByText(/«frame \d+\/\d+»/).first();
-    await expect(frameCounter).toContainText(/«frame 1\/\d+»/);
+    const frameCounter = dialog.getByText(/«кадр \d+\/\d+»/).first();
+    await expect(frameCounter).toContainText(/«кадр 1\/\d+»/);
 
     // Forward, then back — the back step must land back on the first photo.
     await page.getByLabel('Следующее фото').click();
-    await expect(frameCounter).toContainText(/«frame 2\/\d+»/);
+    await expect(frameCounter).toContainText(/«кадр 2\/\d+»/);
 
     await page.getByLabel('Предыдущее фото').click();
-    await expect(frameCounter).toContainText(/«frame 1\/\d+»/);
+    await expect(frameCounter).toContainText(/«кадр 1\/\d+»/);
 
     await page.getByLabel('Закрыть').click();
     await expect(page.getByLabel('Закрыть')).toBeHidden();

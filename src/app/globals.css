@@ -180,13 +180,7 @@ html[data-theme="light"] {
   --grain-opacity: 0.06;
   --grain-blend: multiply;
   --vignette: radial-gradient(ellipse at top, rgba(15, 143, 130, 0.05) 0%, transparent 50%);
-  --scanlines: repeating-linear-gradient(
-    0deg,
-    rgba(20, 37, 35, 0.02) 0px,
-    rgba(20, 37, 35, 0.02) 1px,
-    transparent 1px,
-    transparent 3px
-  );
+  --scanlines: none;
   --amber: var(--accent);
   --amber-dim: var(--accent-dim);
   --amber-glow: var(--accent-glow);
@@ -198,9 +192,9 @@ html[data-theme="light"] {
   --selection-bg: var(--accent-glow);
   --selection-fg: #fff;
   --focus-ring: var(--accent);
-  --photo-caption-gradient: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.92) 100%);
-  --photo-caption-fg: var(--obs-muted);
-  --photo-exif-hover: var(--accent);
+  --photo-caption-gradient: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.82) 100%);
+  --photo-caption-fg: rgba(245, 241, 232, 0.92);
+  --photo-exif-hover: rgba(95, 211, 196, 0.95);
   --star-capsule-bg: rgba(255, 255, 255, 0.8);
   --album-mat-outline: var(--surface-border);
   --background: #f0ede4;
@@ -222,18 +216,6 @@ html[data-theme="light"] {
   --album-caption: rgba(20, 37, 35, 0.72);
   --album-meta: rgba(20, 37, 35, 0.5);
   --album-rule: var(--rule);
-}
-
-@media (max-width: 639px) {
-  html[data-theme="light"] {
-    --scanlines: repeating-linear-gradient(
-      0deg,
-      rgba(20, 37, 35, 0.01) 0px,
-      rgba(20, 37, 35, 0.01) 1px,
-      transparent 1px,
-      transparent 3px
-    );
-  }
 }
 
 [data-theme="light"] .gallery-chip-active::after {

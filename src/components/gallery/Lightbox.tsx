@@ -342,7 +342,7 @@ function LightboxContent({
       }}
       showCloseButton={false}
     >
-      <DialogTitle className="sr-only">Photo viewer — {currentPhoto.name}</DialogTitle>
+      <DialogTitle className="sr-only">Просмотр фото — {currentPhoto.name}</DialogTitle>
 
       <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-black/40 px-3 py-2 backdrop-blur-sm">
         <div className="mr-2 min-w-0 flex-1 text-white">
@@ -460,15 +460,15 @@ function LightboxContent({
         {isLoading && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3">
             <Loader2 className="h-8 w-8 animate-spin text-[var(--amber)]" />
-            <p className="text-sm text-white/60">Loading image...</p>
+            <p className="text-sm text-white/60">Загрузка фото…</p>
           </div>
         )}
         {hasError && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 text-white">
             <X className="h-12 w-12 text-red-400" />
-            <p className="text-base">Failed to load image</p>
+            <p className="text-base">Не удалось загрузить фото</p>
             <Button variant="outline" onClick={retryImage}>
-              Retry
+              Повторить
             </Button>
           </div>
         )}
@@ -489,7 +489,7 @@ function LightboxContent({
       </div>
 
       <div className="shrink-0 border-t border-white/10 bg-black/50 px-4 py-2 text-center font-mono text-xs tracking-wide text-[rgba(233,228,217,0.75)]">
-        {currentPhoto.name} · {metaLine} · «frame {index + 1}/{photos.length}»
+        {currentPhoto.name} · {metaLine} · «кадр {index + 1}/{photos.length}»
       </div>
 
       <div className="shrink-0 bg-gradient-to-t from-black/80 to-black/40 px-3 py-2">

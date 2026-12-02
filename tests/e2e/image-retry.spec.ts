@@ -51,7 +51,7 @@ test.describe('image retry', () => {
     await expect(image).toHaveClass(/opacity-100/, { timeout: 20_000 });
 
     expect(hits.some((href) => href.includes('retry=1'))).toBe(true);
-    await expect(page.getByText('Failed to load')).toHaveCount(0);
+    await expect(page.getByText('Не удалось загрузить')).toHaveCount(0);
   });
 
   test('lightbox "Retry" really re-requests the image', async ({ page }) => {
@@ -95,12 +95,12 @@ test.describe('image retry', () => {
       .first()
       .click();
 
-    const retryButton = page.getByRole('button', { name: 'Retry' });
+    const retryButton = page.getByRole('button', { name: 'Повторить' });
     await expect(retryButton).toBeVisible({ timeout: 30_000 });
 
     await retryButton.click();
 
-    await expect(page.getByText('Failed to load image')).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.getByText('Не удалось загрузить фото')).toHaveCount(0, { timeout: 20_000 });
     // The click must change the URL: setting the same `src` back would not
     // trigger a request at all, which is what made the old button a no-op.
     expect(mediumHits.some((href) => href.includes('retry=3'))).toBe(true);
