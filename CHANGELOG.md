@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.11.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.11.0...v1.11.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** confine WebDAV delete paths to PHOTOS_DIR ([#252](https://github.com/frostiks777/1pgWebGallery/issues/252)) ([4411a1c](https://github.com/frostiks777/1pgWebGallery/commit/4411a1c96aeb3bc3bf552c8dc29e6700565aff18))
+* **api:** require auth on GET /api/video-transcode and reject empty X-Forwarded-For on POST ([#254](https://github.com/frostiks777/1pgWebGallery/issues/254)) ([e06ded5](https://github.com/frostiks777/1pgWebGallery/commit/e06ded5580744e66674fe54f7a62f400a2fee30f))
+* **ci:** restrict opencode-triage by author_association and pin action SHA ([#251](https://github.com/frostiks777/1pgWebGallery/issues/251)) ([4c65a4c](https://github.com/frostiks777/1pgWebGallery/commit/4c65a4cb8e275762ee377f09befb0470821c46c2))
+* **security:** address security audit findings ([#251](https://github.com/frostiks777/1pgWebGallery/issues/251), [#252](https://github.com/frostiks777/1pgWebGallery/issues/252), [#253](https://github.com/frostiks777/1pgWebGallery/issues/253), [#254](https://github.com/frostiks777/1pgWebGallery/issues/254)) ([a6ef307](https://github.com/frostiks777/1pgWebGallery/commit/a6ef30775d7e2f817ade82dc214a879112153330))
+* **security:** document API_AUTH_RATE_LIMIT and sync auth log IP resolution ([#253](https://github.com/frostiks777/1pgWebGallery/issues/253)) ([defd1c4](https://github.com/frostiks777/1pgWebGallery/commit/defd1c4810267e5a0886a49f7b78b773cc655cae))
+* **security:** use trusted proxy IP in rate limiter and throttle POST /api/auth ([#253](https://github.com/frostiks777/1pgWebGallery/issues/253)) ([c40016c](https://github.com/frostiks777/1pgWebGallery/commit/c40016c1932cf9fdd7484a3e7ca45229076656c6))
+
 ## [1.11.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.10.0...v1.11.0) (2026-12-02)
 
 
