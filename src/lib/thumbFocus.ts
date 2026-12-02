@@ -9,10 +9,20 @@ import type { Photo } from '@/components/gallery/types';
  * the first paint cannot shift the layout. Values are clamped server-side to
  * 0.15–0.85; the rounding here just keeps the style string short.
  */
-export function thumbFocusStyle(photo: Pick<Photo, 'focus'>): CSSProperties | undefined {
+export function thumbFocusStyle(
+  photo: Pick<Photo, 'focus' | 'path' | 'videoPath'>,
+): CSSProperties | undefined {
   const focus = photo.focus;
-  if (!focus) return undefined;
-  const x = Math.round(focus[0] * 1000) / 10;
-  const y = Math.round(focus[1] * 1000) / 10;
-  return { objectPosition: `${x}% ${y}%` };
+  if (focus) {
+    const x = Math.round(focus[0] * 1000) / 10;
+    const y = Math.round(focus[1] * 1000) / 10;
+    return { objectPosition: `${x}% ${y}%` };
+  }
+  // Standalone videos never receive a server-side focus point (#215), and
+  // #142's static 25% upward crop pushes a centered Play placeholder past the
+  // bottom edge of wide Album tiles.
+  if (photo.videoPath && photo.path === photo.videoPath) {
+    return { objectPosition: '50% 50%' };
+  }
+  return undefined;
 }
