@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.6](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.5...v1.9.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **nginx:** убрать www из server_name и certbot ([#30](https://github.com/frostiks777/1pgWebGallery/issues/30)) ([d99c6aa](https://github.com/frostiks777/1pgWebGallery/commit/d99c6aa0af74b2216b261f1cbf18bca30a55ebcb))
+* **nginx:** убрать www из server_name и certbot ([#30](https://github.com/frostiks777/1pgWebGallery/issues/30)) ([f3ea9bb](https://github.com/frostiks777/1pgWebGallery/commit/f3ea9bba86558dd57fa4696b1625bcbac0977d5f))
+
 ## [1.9.5](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.4...v1.9.5) (2026-12-02)
 
 
