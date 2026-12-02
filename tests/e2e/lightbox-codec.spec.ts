@@ -117,4 +117,46 @@ test.describe('lightbox codec fallback (#52)', () => {
     await expect(dialog.getByText('Видео не воспроизводится в этом браузере')).toBeVisible();
     await expect(dialog.getByRole('link', { name: 'Скачать видео' })).toBeVisible();
   });
+
+  test('shows loading indicator while video is buffering and hides it on loadeddata (#238)', async ({
+    page,
+  }) => {
+    const dialog = await openVideoLightbox(page, {
+      videoWidth: 1920,
+      decodedFrames: 42,
+      dispatchPlaying: false,
+    });
+
+    await expect(dialog.getByText('Загрузка видео…')).toBeVisible();
+
+    await dialog.locator('video').evaluate((el) => {
+      el.dispatchEvent(new Event('loadeddata'));
+    });
+
+    await expect(dialog.getByText('Загрузка видео…')).toBeHidden();
+  });
+
+  test('surfaces network error with retry and download actions (#238)', async ({ page }) => {
+    const dialog = await openVideoLightbox(page, {
+      videoWidth: 1920,
+      decodedFrames: 42,
+      dispatchPlaying: false,
+    });
+    const video = dialog.locator('video');
+
+    await video.evaluate((el) => {
+      Object.defineProperty(el, 'error', {
+        configurable: true,
+        value: { code: 2, message: 'MEDIA_ERR_NETWORK' },
+      });
+      el.dispatchEvent(new Event('error'));
+    });
+
+    await expect(dialog.getByText('Не удалось загрузить видео')).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Скачать видео' })).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Повторить' }).click();
+    await expect(dialog.getByText('Не удалось загрузить видео')).toBeHidden();
+    await expect(dialog.getByText('Загрузка видео…')).toBeVisible();
+  });
 });
