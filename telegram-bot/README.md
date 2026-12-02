@@ -2,14 +2,15 @@
 
 Живёт в `telegram-bot/`. Скрипты и этот README — в git; состояние (`.env`, `inbox.jsonl`,
 `outbox.jsonl`, `decisions.jsonl`, `.bot.pid`, `.bot.lock`) — в `.gitignore`, в репозиторий не попадает.
-Основной проект не тронут: ноль новых зависимостей, `hexlet-check` не задет.
+Основной проект не тронут: ноль новых зависимостей.
 
 ## 1. Создай бота (2 мин)
 
 1. В Telegram открой `@BotFather` → `/newbot` → получи `TELEGRAM_BOT_TOKEN`.
 2. Напиши боту любое сообщение, затем узнай свой `chat_id`:
    `https://api.telegram.org/bot<TOKEN>/getUpdates` → `message.chat.id`.
-3. Скопируй `.env.example` в `.env`, вставь оба значения:
+3. Скопируй `.env.example` в `.env`, вставь оба значения (Windows — `copy .env.example .env`,
+   Linux/macOS — `cp .env.example .env`):
    ```
    copy .env.example .env
    ```
@@ -29,7 +30,8 @@ node unread.mjs                                  # что осталось бе�
 
 В тексте поддерживается `**жирный**` — Telegram получает это как `<b>`.
 
-Для запуска моста без консоли: двойной клик по `telegram-bot\start-bot.bat`.
+Для запуска моста без консоли (только Windows): двойной клик по `telegram-bot\start-bot.bat`.
+На Linux/macOS запускай `node bot.mjs` из `telegram-bot/`.
 Без заполненного `.env` отправка молча пропускается (exit 0).
 
 ### Если Telegram не открывается напрямую
@@ -45,17 +47,22 @@ TELEGRAM_PROXY=http://127.0.0.1:10809
 `notify.mjs`, `reply.mjs` и `bot.mjs` читают его сами и перезапускают себя с
 `HTTP(S)_PROXY` и `NODE_USE_ENV_PROXY=1` (флаг Node 24+; на Node 20/22 прокси не
 применится, скрипт предупредит об этом). Пустое значение — прежний прямой маршрут.
-Перезапусти бота после правки: `taskkill /PID <pid из .bot.pid> /F`, затем
-`node bot.mjs`.
+Перезапусти бота после правки: Windows — `taskkill /PID <pid из .bot.pid> /F`,
+Linux/macOS — `kill <pid из .bot.pid>`, затем `node bot.mjs`.
 
 ## 3. Автозапуск и автоуведомления с opencode
+
+> **Только для opencode-сессий.** DSH не загружает `.opencode/plugins/`, поэтому автозапуска
+> бота и автоуведомлений в DSH-сессиях нет: отбивку агент отправляет вручную из корня
+> репозитория — `node telegram-bot/notify.mjs "Заголовок" "Текст"`.
 
 `.opencode/plugins/telegram-autostart.js` работает сам при старте opencode — и в GUI, и в CLI:
 
 - поднимает `telegram-bot/bot.mjs` отдельным процессом;
 - шлёт уведомления в Telegram по событиям сессии: `session.execution.succeeded`
   («✅ Агент закончил»), `session.execution.interrupted` («⏸ Агент остановлен»),
-  `session.execution.failed` («❌ Ошибка сессии»);
+  `session.execution.failed` («❌ Ошибка сессии»). Это события API opencode v2; устаревший
+  `session.idle` и несуществующий в v2 `session.error` плагин не слушает;
 - уведомление содержательное: задача (title сессии), worktree, ветка, последний
   коммит, список изменённых файлов, выдержка из последнего ответа агента,
   длительность, модель, токены, стоимость, число вызовов инструментов;
@@ -63,13 +70,14 @@ TELEGRAM_PROXY=http://127.0.0.1:10809
 
 | Переменная в `.env` | Что делает |
 |---|---|
-| `TELEGRAM_NOTIFY=on` | автоуведомления включены |
+| `TELEGRAM_NOTIFY=on` | автоуведомления включены (читает плагин, не скрипты моста) |
 | `TELEGRAM_NOTIFY=off` (по умолчанию) | только ручные `notify.mjs` / `reply.mjs` |
 
 - Только в этом репозитории (project-level plugin, opencode грузит `.opencode/plugins/` сам).
 - Если `telegram-bot/bot.mjs` или `.env` нет — плагин молча ничего не делает.
 - Защита от дублей: pid в `telegram-bot/.bot.pid` + проверка живости процесса.
-- Остановить: `taskkill /PID <число из .bot.pid> /F`.
+- Остановить: Windows — `taskkill /PID <число из .bot.pid> /F`; Linux/macOS —
+  `kill <число из .bot.pid>`.
 
 ## 4. Как агент согласует без компа
 
