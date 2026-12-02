@@ -42,7 +42,16 @@ async function videoPosterViaFile(
   try {
     return await withFfmpegSlot(async () => {
       const src = client.createReadStream(p) as unknown as Readable;
-      await pipeline(src, fs.createWriteStream(videoPath));
+      try {
+        await withTimeout(
+          pipeline(src, fs.createWriteStream(videoPath)),
+          VIDEO_DOWNLOAD_TIMEOUT_MS,
+          `download ${p}`,
+        );
+      } catch (err) {
+        src.destroy();
+        throw err;
+      }
       return extractVideoPosterFromFile(videoPath, { width });
     });
   } finally {
@@ -90,6 +99,7 @@ const status: GenerateStatus = {
 const CACHE_DIR     = process.env.CACHE_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), '.data');
 const THUMBS_SUBDIR = process.env.COLOCATED_THUMBS_DIR || DEFAULT_COLOCATED_THUMBS_DIR;
 const WEBDAV_COLOCATED_ENABLED = process.env.WEBDAV_COLOCATED_CACHE !== 'false';
+const VIDEO_DOWNLOAD_TIMEOUT_MS = Number(process.env.VIDEO_DOWNLOAD_TIMEOUT_MS || 120_000);
 
 const ALL_SIZES: ImageSize[] = ['thumbnail', 'medium', 'full'];
 
@@ -276,14 +286,16 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
     // photoPaths are simply skipped below if ffmpeg isn't installed.
     const ffmpegOK = await hasFfmpeg();
 
-    for (const size of sizes) {
-      for (const task of photoPaths) {
-        const photoPath = task.path;
-        const mtime = task.mtime;
+    // Process per-file across all requested sizes so each video (and photo) is
+    // downloaded and ffmpeg-decoded at most once per run instead of 3x (#239).
+    for (const task of photoPaths) {
+      const photoPath = task.path;
+      const mtime = task.mtime;
+      const missingSizes: ImageSize[] = [];
+
+      for (const size of sizes) {
         try {
-          // Check if already exists in local disk cache
           if (tmpCacheExists(photoPath, size, mtime)) {
-            // Also check WebDAV co-located if enabled
             if (client && WEBDAV_COLOCATED_ENABLED) {
               const davExists = await davThumbExists(client, photoPath, size, mtime);
               if (davExists) {
@@ -291,7 +303,6 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
                 status.done++;
                 continue;
               }
-              // DAV thumb missing — read from local cache and upload
               const cached = fs.readFileSync(tmpCachePath(photoPath, size, mtime));
               await writeDavThumb(client, photoPath, size, mtime, cached);
               status.done++;
@@ -303,7 +314,6 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
             continue;
           }
 
-          // Check WebDAV co-located cache
           if (client && WEBDAV_COLOCATED_ENABLED) {
             const davExists = await davThumbExists(client, photoPath, size, mtime);
             if (davExists) {
@@ -313,53 +323,71 @@ async function runGeneration(scopePath?: string, sizes: ImageSize[] = ALL_SIZES)
             }
           }
 
-          if (isVideoFile(photoPath) && !ffmpegOK) {
-            console.warn(`[Generate] Skipping video poster (ffmpeg unavailable): ${photoPath}`);
-            status.skipped++;
-            status.done++;
-            continue;
-          }
+          missingSizes.push(size);
+        } catch (err) {
+          status.errors++;
+          status.done++;
+          console.error(`[Generate] FAILED ${photoPath} [${size}]:`,
+            err instanceof Error ? err.message : String(err));
+        }
+      }
 
-          // Fetch original and generate
+      if (missingSizes.length === 0) continue;
+
+      if (isVideoFile(photoPath) && !ffmpegOK) {
+        console.warn(`[Generate] Skipping video poster (ffmpeg unavailable): ${photoPath}`);
+        status.skipped += missingSizes.length;
+        status.done += missingSizes.length;
+        continue;
+      }
+
+      let original: Buffer;
+      try {
+        status.lastPhoto = `${path.basename(photoPath)} [${missingSizes[0]}]`;
+        if (client && isVideoFile(photoPath)) {
+          original = await videoPosterViaFile(client, photoPath, VIDEO_POSTER_WIDTH);
+        } else if (client) {
+          const p = photoPath.startsWith('/') ? photoPath : '/' + photoPath;
+          const ab = await withTimeout(
+            client.getFileContents(p, { format: 'binary' }) as Promise<ArrayBuffer>,
+            60_000, `fetch ${p}`,
+          );
+          original = Buffer.from(ab);
+        } else {
+          const publicRoot = path.join(/*turbopackIgnore: true*/ process.cwd(), 'public');
+          const segs = photoPath.split('/').filter(s => s.length > 0 && s !== '..' && s !== '.');
+          const fp = path.join(publicRoot, ...segs);
+          if (!fp.startsWith(publicRoot + path.sep)) throw new Error('Invalid path');
+          original = fs.readFileSync(fp);
+        }
+
+        // Demo mode (no WebDAV): small local files, the Buffer path is fine.
+        if (!client && isVideoFile(photoPath)) {
+          // The slot is taken here, not inside the helper — one path for both
+          // modes, so a demo batch can't run ffmpeg in parallel with a poster
+          // request (#99).
+          original = await withFfmpegSlot(() =>
+            extractVideoPosterBuffer(original, { width: VIDEO_POSTER_WIDTH }),
+          );
+        }
+      } catch (err) {
+        status.errors += missingSizes.length;
+        status.done += missingSizes.length;
+        console.error(`[Generate] FAILED ${photoPath} [${missingSizes.join(',')}]:`,
+          err instanceof Error ? err.message : String(err));
+        continue;
+      }
+
+      for (const size of missingSizes) {
+        try {
           status.lastPhoto = `${path.basename(photoPath)} [${size}]`;
-          let original: Buffer;
-          if (client && isVideoFile(photoPath)) {
-            original = await videoPosterViaFile(client, photoPath, VIDEO_POSTER_WIDTH);
-          } else if (client) {
-            const p = photoPath.startsWith('/') ? photoPath : '/' + photoPath;
-            const ab = await withTimeout(
-              client.getFileContents(p, { format: 'binary' }) as Promise<ArrayBuffer>,
-              60_000, `fetch ${p}`,
-            );
-            original = Buffer.from(ab);
-          } else {
-            const publicRoot = path.join(/*turbopackIgnore: true*/ process.cwd(), 'public');
-            const segs = photoPath.split('/').filter(s => s.length > 0 && s !== '..' && s !== '.');
-            const fp = path.join(publicRoot, ...segs);
-            if (!fp.startsWith(publicRoot + path.sep)) throw new Error('Invalid path');
-            original = fs.readFileSync(fp);
-          }
-
-          // Demo mode (no WebDAV): small local files, the Buffer path is fine.
-          if (!client && isVideoFile(photoPath)) {
-            // The slot is taken here, not inside the helper — one path for both
-            // modes, so a demo batch can't run ffmpeg in parallel with a poster
-            // request (#99).
-            original = await withFfmpegSlot(() =>
-              extractVideoPosterBuffer(original, { width: VIDEO_POSTER_WIDTH }),
-            );
-          }
-
-
           // Same shared queue as the on-demand route: the batch takes one of the
           // two slots, leaving one for gallery traffic. It stays sequential, so
           // it never holds more than one original in memory here.
           const result = await withSharpSlot(() => optimizeImage(original, size, { log: false }));
 
-          // Save to local disk cache
           writeTmpCache(photoPath, size, mtime, result);
 
-          // Save to WebDAV co-located
           if (client && WEBDAV_COLOCATED_ENABLED) {
             await writeDavThumb(client, photoPath, size, mtime, result);
           }
