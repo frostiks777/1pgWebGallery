@@ -393,7 +393,7 @@ test.describe('accessibility at phone width', () => {
   test('honeycomb controls are at least 24x24 (WCAG 2.5.8)', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.obs-photo-card').first()).toBeVisible();
-    await switchLayout(page, 2); // LAYOUT_CHIPS order: Masonry, Bento, Honeycomb…
+    await switchLayout(page, 1); // LAYOUT_CHIPS order: Masonry, Honeycomb…
 
     const small = await page.evaluate(() =>
       [...document.querySelectorAll('.honeycomb-tile button')]

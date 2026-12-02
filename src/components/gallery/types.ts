@@ -20,7 +20,9 @@ export type CollageLayout =
   | 'honeycomb' 
   | 'wave'
   | 'minimalism'
-  | 'album';
+  | 'album'
+  | 'justified'
+  | 'editorial';
 
 export interface GalleryProps {
   photos: Photo[];

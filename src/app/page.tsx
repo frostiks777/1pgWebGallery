@@ -37,17 +37,19 @@ const HoneycombLayout = dynamic(() => import('@/components/gallery/HoneycombLayo
 const WaveLayout = dynamic(() => import('@/components/gallery/WaveLayout').then((m) => m.WaveLayout));
 const MinimalismLayout = dynamic(() => import('@/components/gallery/MinimalismLayout').then((m) => m.MinimalismLayout));
 const AlbumLayout = dynamic(() => import('@/components/gallery/AlbumLayout').then((m) => m.AlbumLayout));
+const JustifiedLayout = dynamic(() => import('@/components/gallery/JustifiedLayout').then((m) => m.JustifiedLayout));
+const EditorialLayout = dynamic(() => import('@/components/gallery/EditorialLayout').then((m) => m.EditorialLayout));
 const Lightbox = dynamic(() => import('@/components/gallery/Lightbox').then((m) => m.Lightbox), { ssr: false });
 
 type SortOption = GallerySortOption;
 
 const VALID_OBSIDIAN_MODES: CollageLayout[] = [
   'masonry',
-  'bento',
   'honeycomb',
-  'wave',
   'minimalism',
   'album',
+  'justified',
+  'editorial',
 ];
 
 interface FolderInfo {
@@ -83,6 +85,10 @@ function layoutCountLabel(layout: CollageLayout): string {
       return 'MINIMAL';
     case 'album':
       return 'ALBUM';
+    case 'justified':
+      return 'JUSTIFIED';
+    case 'editorial':
+      return 'EDITORIAL';
     default:
       return 'MASONRY';
   }
@@ -866,6 +872,8 @@ export default function GalleryPage() {
       case 'wave':       return <WaveLayout       {...commonProps} />;
       case 'minimalism': return <MinimalismLayout {...commonProps} />;
       case 'album':      return <AlbumLayout      {...commonProps} />;
+      case 'justified':  return <JustifiedLayout  {...commonProps} />;
+      case 'editorial':  return <EditorialLayout  {...commonProps} />;
       default:           return <MasonryLayout    {...commonProps} />;
     }
   }, [layout, visiblePhotos, handlePhotoClick, handleHidePhoto, handleDeletePhoto, panoramaPaths, handleTogglePanorama, coverPaths, handleToggleCover]);

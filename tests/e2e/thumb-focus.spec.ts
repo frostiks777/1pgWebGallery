@@ -36,7 +36,7 @@ test('every layout uses the same crop class', async ({ page }) => {
 
   // All six layouts render their tiles through `.obs-thumb-crop`; a layout that
   // forgets the class would keep the old centered crop without any test noise.
-  for (const layout of ['Masonry', 'Bento', 'Honeycomb', 'Wave', 'Minimal', 'Album']) {
+  for (const layout of ['Masonry', 'Honeycomb', 'Minimal', 'Album', 'Justified', 'Editorial']) {
     await page.getByRole('button', { name: layout }).first().click();
 
     const cropped = page.locator('main img.obs-thumb-crop').first();

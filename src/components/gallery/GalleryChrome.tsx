@@ -28,11 +28,11 @@ import type { CollageLayout } from './types';
 import {
   IconAperture,
   IconMasonry,
-  IconBento,
   IconHoneycomb,
-  IconWave,
   IconMinimal,
   IconAlbum,
+  IconJustified,
+  IconEditorial,
   IconSort,
   IconCheck,
   IconRefresh,
@@ -80,11 +80,11 @@ const LAYOUT_CHIPS: {
   isNew?: boolean;
 }[] = [
   { value: 'masonry', label: 'Masonry', Icon: IconMasonry },
-  { value: 'bento', label: 'Bento', Icon: IconBento },
   { value: 'honeycomb', label: 'Honeycomb', Icon: IconHoneycomb },
-  { value: 'wave', label: 'Wave', Icon: IconWave },
   { value: 'minimalism', label: 'Minimal', Icon: IconMinimal },
-  { value: 'album', label: 'Album', Icon: IconAlbum, isNew: true },
+  { value: 'album', label: 'Album', Icon: IconAlbum },
+  { value: 'justified', label: 'Justified', Icon: IconJustified, isNew: true },
+  { value: 'editorial', label: 'Editorial', Icon: IconEditorial, isNew: true },
 ];
 
 function sortLabel(opt: SortOption): { line: string; arrow: string } {

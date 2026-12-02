@@ -30,6 +30,7 @@ interface PhotoCardProps {
   aspectRatio?: string;
   thumbnailSize?: number;
   showCaption?: boolean;
+  onNaturalDimensions?: (width: number, height: number) => void;
 }
 
 export const PhotoCard = memo(function PhotoCard({
@@ -48,6 +49,7 @@ export const PhotoCard = memo(function PhotoCard({
   aspectRatio = 'aspect-square',
   thumbnailSize = 300,
   showCaption = true,
+  onNaturalDimensions,
 }: PhotoCardProps) {
   const imageUrl = useMemo(
     () => buildImageUrl(photo.path, 'thumbnail', photo.lastModified),
@@ -199,7 +201,16 @@ export const PhotoCard = memo(function PhotoCard({
             fetchPriority={index < 4 ? 'high' : undefined}
             width={thumbnailSize}
             height={thumbnailSize}
-            onLoad={handleImageLoad}
+            onLoad={(e) => {
+              handleImageLoad();
+              if (
+                onNaturalDimensions &&
+                e.currentTarget.naturalWidth > 0 &&
+                e.currentTarget.naturalHeight > 0
+              ) {
+                onNaturalDimensions(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
+              }
+            }}
             onError={handleImageError}
           />
           {/* Hover preview: only mounted once hover has committed, so a quick
