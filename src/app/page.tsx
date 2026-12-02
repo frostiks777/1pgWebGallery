@@ -20,6 +20,7 @@ import {
   GalleryChrome,
   GalleryCountRow,
   GalleryFooter,
+  type MediaFilter,
   type SortOption as GallerySortOption,
   type WebDavIndicator,
 } from '@/components/gallery/GalleryChrome';
@@ -822,6 +823,9 @@ export default function GalleryPage() {
     }
   }, [currentPath, coverPaths, MAX_COVERS]);
 
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
   // Photos visible to the user (hidden ones filtered out), with the #143 crop
   // focus merged in so layouts and the lightbox read it straight off the photo.
   const visiblePhotos = useMemo(() => {
@@ -832,6 +836,22 @@ export default function GalleryPage() {
       return focus ? { ...p, focus } : p;
     });
   }, [photos, hiddenPaths, photoFocus]);
+
+  const hasVideos = useMemo(() => visiblePhotos.some((p) => Boolean(p.videoPath)), [visiblePhotos]);
+  const hasCovers = useMemo(
+    () => visiblePhotos.some((p) => coverPaths.includes(p.path)),
+    [visiblePhotos, coverPaths],
+  );
+
+  const filteredPhotos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return visiblePhotos.filter((p) => {
+      if (mediaFilter === 'video' && !p.videoPath) return false;
+      if (mediaFilter === 'covers' && !coverPaths.includes(p.path)) return false;
+      if (q && !p.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [visiblePhotos, mediaFilter, searchQuery, coverPaths]);
 
   // Hidden photos that belong to the currently displayed folder only
   const hiddenInCurrentFolder = useMemo(
@@ -856,7 +876,7 @@ export default function GalleryPage() {
 
   const renderLayout = useMemo(() => {
     const commonProps = {
-      photos: visiblePhotos,
+      photos: filteredPhotos,
       onPhotoClick: handlePhotoClick,
       onHidePhoto: handleHidePhoto,
       onDeletePhoto: handleDeletePhoto,
@@ -876,7 +896,7 @@ export default function GalleryPage() {
       case 'editorial':  return <EditorialLayout  {...commonProps} />;
       default:           return <JustifiedLayout  {...commonProps} />;
     }
-  }, [layout, visiblePhotos, handlePhotoClick, handleHidePhoto, handleDeletePhoto, panoramaPaths, handleTogglePanorama, coverPaths, handleToggleCover]);
+  }, [layout, filteredPhotos, handlePhotoClick, handleHidePhoto, handleDeletePhoto, panoramaPaths, handleTogglePanorama, coverPaths, handleToggleCover]);
 
   const isAtRoot = currentPath === '';
 
@@ -932,10 +952,17 @@ export default function GalleryPage() {
               (#202). Inside main its appearance moves nothing above it. */}
           {visiblePhotos.length > 0 && !isLoading && !error && (
             <GalleryCountRow
-              photoCount={visiblePhotos.length}
+              photoCount={filteredPhotos.length}
               layoutLabel={layoutCountLabel(layout)}
               sortLine={sortParts.line}
               sortArrow={sortParts.arrow}
+              folderTitle={currentPath !== '' ? breadcrumbs[breadcrumbs.length - 1]?.label : undefined}
+              mediaFilter={mediaFilter}
+              onMediaFilterChange={setMediaFilter}
+              hasVideos={hasVideos}
+              hasCovers={hasCovers}
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
             />
           )}
 
@@ -1071,7 +1098,23 @@ export default function GalleryPage() {
             </div>
           )}
 
-          {!isLoading && !error && visiblePhotos.length > 0 && (
+          {!isLoading && !error && visiblePhotos.length > 0 && filteredPhotos.length === 0 && (
+            <div className="gallery-grid-shell py-12 text-center font-mono text-sm text-[var(--obs-muted)]">
+              Ничего не найдено по текущему фильтру.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setMediaFilter('all');
+                  setSearchQuery('');
+                }}
+                className="text-[var(--amber)] underline underline-offset-4 hover:opacity-80"
+              >
+                Сбросить
+              </button>
+            </div>
+          )}
+
+          {!isLoading && !error && filteredPhotos.length > 0 && (
             <div
               key={layout}
               className={preferReducedMotion ? '' : 'gallery-layout-enter'}
@@ -1085,7 +1128,7 @@ export default function GalleryPage() {
 
         {lightboxOpen && (
           <Lightbox
-            photos={visiblePhotos}
+            photos={filteredPhotos}
             currentIndex={currentPhotoIndex}
             isOpen={lightboxOpen}
             onClose={() => setLightboxOpen(false)}

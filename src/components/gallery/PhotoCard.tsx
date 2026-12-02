@@ -255,7 +255,7 @@ export const PhotoCard = memo(function PhotoCard({
 
       {computedFrame && (
         <div
-          className="pointer-events-none absolute left-2.5 top-2 z-10 font-mono text-xs uppercase tracking-[0.14em] text-[rgba(233,228,217,0.75)] dark:text-[rgba(233,228,217,0.75)]"
+          className="pointer-events-none absolute left-2.5 top-2 z-10 font-mono text-xs uppercase tracking-[0.14em] text-[rgba(233,228,217,0.85)] opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
           style={{ textShadow: '0 1px 2px rgba(0,0,0,0.6)' }}
         >
           {computedFrame}{' '}
@@ -264,7 +264,7 @@ export const PhotoCard = memo(function PhotoCard({
 
       {showCaption && (
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-2.5 pb-1.5 pt-[18px]"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-2.5 pb-1.5 pt-[18px] opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
           style={{ backgroundImage: 'var(--photo-caption-gradient)' }}
         >
           <div className="flex items-end justify-between gap-2 font-mono text-xs tracking-[0.04em] text-[var(--photo-caption-fg)]">
