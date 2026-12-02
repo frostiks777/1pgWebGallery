@@ -17,8 +17,8 @@ else: stop and ask before touching the queue.
 
 ## Pick one task
 
-1. Any `ai/tasks/*/state.yaml` with `status: in-progress` → resume it.
-2. Else the oldest `ai/tasks/*/state.yaml` with `status: todo` whose every `depends_on`
+1. Any `ai/tasks/*/*/state.yaml` with `status: in-progress` → resume it.
+2. Else the oldest `ai/tasks/*/*/state.yaml` with `status: todo` whose every `depends_on`
    entry is `approved` → start it.
 3. Else, if `ai/inbox.md` has unprocessed content → run
    `.agents/skills/process-inbox/SKILL.md` once, then go back to step 2.

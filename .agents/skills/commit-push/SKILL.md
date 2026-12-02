@@ -15,12 +15,14 @@ git diff
 git log --oneline -10
 ```
 
-Затем прогнать чек-чейн из `.agents/shared/checks.md` и починить проблемы до коммита:
+Затем прогнать чек-чейн из `.agents/shared/checks.md` в порядке **lint → typecheck → build → e2e**
+и починить проблемы до коммита:
 
 ```bash
-bun run lint        # 0 ошибок (прежние 9 baseline-ошибок починены в 8a922af, #12)
-bunx tsc --noEmit
-bun run test:e2e    # для gallery/lightbox/navigation изменений
+bun run lint        # 0 ошибок
+bunx tsc --noEmit   # 0 ошибок
+bun run build       # сеть не нужна: шрифты локальные (next/font/local, A0.4)
+bun run test:e2e    # для gallery/lightbox/navigation; baseline 72 passed, ~1.4 мин (2026-12-02)
 ```
 
 Пропускать проверки можно только по явной просьбе пользователя.
@@ -59,6 +61,8 @@ git push
 
 ## Важное для этого репозитория
 
-- `git push` в `main` запускает CI (`ci.yml`: lint+build) и деплой (`deploy.yml` — сборка на раннере + rsync на VPS). Пуш = релиз, не делай его вслепую.
+- `git push` в `main` запускает **деплой** (`deploy.yml`: lint+build на раннере + rsync на VPS), а
+  не `ci.yml`: тот срабатывает только на `pull_request` в `main` (#8), чтобы не собирать push
+  дважды. Пуш = релиз, не делай его вслепую.
 - Историю ведём по Conventional Commits — от этого зависит release-please.
 - `git add -A` в этом репо особенно опасен: `telegram-bot/` держит состояние с чужими приватными данными (см. `AGENTS.md`).

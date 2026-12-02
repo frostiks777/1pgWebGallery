@@ -7,9 +7,12 @@ description: Use when notifying the user via the personal Telegram bridge or awa
 
 Персональный мост в Telegram для согласований, когда пользователь не у компа. Код — в `telegram-bot/`: **скрипты и README трекаются в git**, состояние (`.env`, `inbox.jsonl`, `outbox.jsonl`, `decisions.jsonl`, `.bot.pid`, `.bot.lock`) — в `.gitignore`. Ноль зависимостей.
 
+Мост кроссплатформенный: `notify.mjs`/`reply.mjs` — обычный Node и работают и на Linux, и на Windows. Windows-тост из `AGENTS.md` — PowerShell-скрипт и **только для Windows**; на этой Linux-машине рабочий канал уведомлений — Telegram.
+
 ## Когда применять
 
-- Агент упёрся в вопрос/выбор/блокер и ждёт решения (тот же случай, что и Windows-тост в `AGENTS.md`).
+- Агент упёрся в вопрос/выбор/блокер и ждёт решения (тот же случай, что и уведомления в
+  `AGENTS.md`; Windows-тост — только для Windows, на этой Linux-машине канал — Telegram).
 - Успешный релиз: push сделан, CI/деплой взлетел.
 - Пользователь явно просит «напиши в Telegram» / «согласуй с телефона».
 
@@ -43,7 +46,22 @@ node telegram-bot/reply.mjs "Текст ответа"  # ответ уходит
 
 ## Автозапуск и автоуведомления
 
-`node telegram-bot/bot.mjs` и уведомления «я закончил / я упал» поднимаются сами плагином `.opencode/plugins/telegram-autostart.js` при старте opencode (GUI и CLI) — пользователю ничего запускать не надо. Плагин защищён lock-каталогом `.bot.lock` и pid-файлом: несколько параллельных сессий opencode не поднимут второй poller на том же токене (Telegram ответил бы 409). Уведомления молчат, если в `telegram-bot/.env` не стоит `TELEGRAM_NOTIFY=on` (по умолчанию `off`); антиспам — не чаще раза в минуту на тип события. Остановить — `taskkill /PID <число из telegram-bot/.bot.pid> /F`. Если `telegram-bot/` или `.env` удалены, бот не поднимается, а `notify.mjs`/`reply.mjs` молча пропускают отправку.
+В **opencode** (GUI и CLI) `node telegram-bot/bot.mjs` и уведомления «я закончил / я упал»
+поднимаются сами плагином `.opencode/plugins/telegram-autostart.js` при старте — пользователю
+ничего запускать не надо. Плагин защищён lock-каталогом `.bot.lock` и pid-файлом: несколько
+параллельных сессий opencode не поднимут второй poller на том же токене (Telegram ответил бы 409).
+Уведомления молчат, если в `telegram-bot/.env` не стоит `TELEGRAM_NOTIFY=on` (по умолчанию `off`);
+антиспам — не чаще раза в минуту на тип события.
+
+**DSH не поднимает opencode-плагин автозапуска**, поэтому в DSH-сессиях (как эта) бот сам не
+стартует и автоматических отбивок нет: агент отправляет уведомление сам, из корня репозитория —
+`node telegram-bot/notify.mjs "…" "…"` (см. `AGENTS.md` → Notifications). Мост читает
+`TELEGRAM_PROXY` из `telegram-bot/.env`: прямой маршрут до `api.telegram.org` не работает, без
+прокси отправка падает в `000` и ничего не доходит.
+
+Остановить бота кроссплатформенно: Windows — `taskkill /PID <pid> /F`; Linux/macOS —
+`kill $(cat telegram-bot/.bot.pid)`. Если `telegram-bot/` или `.env` удалены, бот не поднимается,
+а `notify.mjs`/`reply.mjs` молча пропускают отправку.
 
 ## Команды пользователя с телефона
 

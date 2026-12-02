@@ -19,8 +19,8 @@ edits, stop and ask before touching the inbox.
 
 - `AGENTS.md` (project overview and the "Known baseline issues" section).
 - `ai/inbox.md`.
-- Existing `ai/tasks/*/task.md` and `state.yaml`, so a new task doesn't duplicate one
-  already tracked.
+- Existing `ai/tasks/*/*/task.md` and `ai/tasks/*/*/state.yaml`, so a new task doesn't
+  duplicate one already tracked.
 
 ## Route first
 

@@ -44,7 +44,11 @@ bunx tsc --noEmit
 bun run test:e2e    # первый прогон в новом worktree: bunx playwright install chromium
 ```
 
-Расширяй `tests/e2e/gallery.smoke.spec.ts` (или добавляй новый spec), а не проверяй руками — иначе регрессия останется без покрытия.
+Baseline — **72 passed, ~1.4 мин** (2026-12-02, 21 спека); единственный источник числа —
+`.agents/shared/checks.md` шаг 4. `playwright.config.ts` использует `retries: 2`,
+`baseURL http://localhost:3100` и сам поднимает `next dev -p 3100`; руками dev-сервер не
+запускай. Расширяй `tests/e2e/gallery.smoke.spec.ts` (или добавляй новый spec), а не проверяй
+руками — иначе регрессия останется без покрытия.
 
 ### Изменения видны пользователю (UI)
 
@@ -53,14 +57,25 @@ bun run test:e2e    # первый прогон в новом worktree: bunx pla
 ### Изменения уровня сборки / next.config / маршрутов
 
 ```bash
-bun run build      # нужен исходящий HTTPS к fonts.googleapis.com/fonts.gstatic.com (next/font)
+bun run build      # сеть не нужна: шрифты локальные (next/font/local, A0.4)
 ```
 
-Сеть заблокирована — это не дефект кода: запусти `bun run dev`, открой затронутый роут и **честно** напиши в отчёте, что production-сборка не проверена. Предупреждения Turbopack «Dynamic filesystem access…» — **на версии, которой собирается CI и прод (Next 16.1.3 по `bun.lock`), их не бывает вовсе**; «11 baseline-предупреждений», что раньше стояли в этих доках, были артефактом рассинхрона `npm` с `bun.lock` (см. #36). На более новом Next из диапазона `^16.1.1` они появляются — тогда помечай вызов `/*turbopackIgnore: true*/` **на аргументе** и не забудь про обратную сторону: аннотированный путь больше не попадает в бандл сам, так что файлы, нужные на рантайме, перечисли в `outputFileTracingIncludes` в `next.config.ts`.
+Сборка **не требует исходящего HTTPS**: шрифты лежат в `src/app/fonts/`, поэтому «нет сети»
+не оправдывает красный build — это дефект кода или окружения. Предупреждения Turbopack
+«Dynamic filesystem access…» — **на версии, которой собирается CI и прод (Next 16.1.3 по
+`bun.lock`), их не бывает вовсе**; «11 baseline-предупреждений», что раньше стояли в этих
+доках, были артефактом рассинхрона `npm` с `bun.lock` (см. #36). На более новом Next из
+диапазона `^16.1.1` они появляются — тогда помечай вызов `/*turbopackIgnore: true*/` **на
+аргументе** и не забудь про обратную сторону: аннотированный путь больше не попадает в бандл
+сам, так что файлы, нужные на рантайме, перечисли в `outputFileTracingIncludes` в
+`next.config.ts`.
 
 ### Добавлен новый API-роут (`src/app/api/*/route.ts`)
 
-Роут автоматически наследует rate-limit и bearer-токен из `src/proxy.ts` (`/api/images` освобождён). Проверь, что это ожидаемое поведение, и что `next build` не добавил новых tracing-предупреждений.
+Роут автоматически наследует rate-limit и bearer-токен из `src/proxy.ts`. Исключения:
+**GET `/api/images` освобождён от rate-limit** (`POST /api/images/generate` — нет), а
+**`/api/health` публичен** (bearer-токен не нужен, rate-limit применяется). Проверь, что это
+ожидаемое поведение, и что `next build` не добавил новых tracing-предупреждений.
 
 ### Изменения затронули CI / workflows / деплой
 
@@ -84,8 +99,9 @@ git remote -v                 # remote не менялся
 ✅ Verify:
 - `bun run lint`: 0 ошибок.
 - `bunx tsc --noEmit`: 0 ошибок.
-- `bun run test:e2e`: 1/1 passed (gallery.smoke).
-- (опц.) `bun run build`: ok.
+- `bun run test:e2e`: 72 passed, ~1.4 мин (2026-12-02 baseline); для узкой правки — перечисли
+  прогнанные спеки.
+- `bun run build`: ok (сеть не нужна).
 
 Что **не** проверялось: <перечислить честно>.
 ```
