@@ -108,3 +108,30 @@ test('batch generation rejects an invalid size', async ({ request }) => {
   const response = await request.post('/api/images/generate', { data: { size: 'bogus' } });
   expect(response.status()).toBe(400);
 });
+
+test('batch generation produces all sizes for a standalone video in one pass (#239)', async ({
+  request,
+}) => {
+  await waitForIdle(request);
+  const videoDir = `.e2e-generate-video-${Date.now()}`;
+  const videoDirPath = path.join(process.cwd(), 'public/demo-photos', videoDir);
+  const videoSource = path.join(process.cwd(), 'public/demo-photos', 'demo-clip.mp4');
+  fs.mkdirSync(videoDirPath, { recursive: true });
+  fs.copyFileSync(videoSource, path.join(videoDirPath, 'demo-clip.mp4'));
+  try {
+    const post = await request.post('/api/images/generate', {
+      data: { path: videoDir },
+    });
+    expect(post.ok()).toBeTruthy();
+
+    await expect
+      .poll(() => statusSnapshot(request), { timeout: 60_000 })
+      .toEqual({ total: 3, done: 3, running: false });
+
+    const finalStatus = await (await request.get('/api/images/generate')).json();
+    expect(finalStatus.errors).toBe(0);
+  } finally {
+    await waitForIdle(request);
+    fs.rmSync(videoDirPath, { recursive: true, force: true });
+  }
+});
