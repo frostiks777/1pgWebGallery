@@ -501,31 +501,29 @@ export function GalleryChrome({
         backdropFilter: 'blur(14px)',
       }}
     >
-      <div className="mx-auto max-w-[1440px] px-6 pt-[14px] pb-0 max-sm:px-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
+      <div className="mx-auto max-w-[1440px] px-5 py-2 max-sm:px-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <div
-              className="gallery-logo-box flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[var(--r-lg)] text-[var(--amber)]"
+              className="gallery-logo-box flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[var(--r-md)] text-[var(--amber)]"
               aria-hidden
             >
               <IconAperture />
             </div>
-            <div className="flex min-w-0 flex-col justify-center gap-0.5">
-              <h1 className="text-lg font-semibold leading-tight tracking-tight text-[var(--fg)] sm:text-xl truncate">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-sm font-semibold leading-tight tracking-tight text-[var(--fg)] sm:text-base truncate">
                 Photo Gallery
               </h1>
-              {/* leading-none (line-height:1) clips JetBrains Mono's glyph ink at this size — measured
-                  against the deployed font: leading-[1.4] is the smallest line-height that both stops
-                  the clipping and keeps the dot/text vertically centered on each other. */}
-              <p className="flex items-center gap-1.5 font-mono text-xs uppercase leading-[1.4] tracking-[0.14em] text-[var(--obs-muted)] truncate">
+              {/* leading-[1.4] avoids JetBrains Mono glyph clipping while keeping dot/text centered. */}
+              <p className="hidden sm:flex items-center gap-1.5 font-mono text-xs uppercase leading-[1.4] tracking-[0.12em] text-[var(--obs-muted)] shrink-0">
                 <WebDavStatusDot status={webDavIndicator} />
-                <span className="truncate" title={mode === 'webdav' ? 'WebDAV' : 'Demo'}>
+                <span title={mode === 'webdav' ? 'WebDAV' : 'Demo'}>
                   {mode === 'webdav' ? 'webdav' : 'demo'}
                 </span>
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 justify-end w-full lg:w-auto">
+          <div className="flex items-center gap-1.5 justify-end shrink-0">
             {desktopToolbar}
             {mobileSheet}
           </div>
@@ -533,7 +531,7 @@ export function GalleryChrome({
 
         {showBreadcrumbs && breadcrumbs && breadcrumbs.length > 0 && onBreadcrumbNavigate && (
           <nav
-            className="flex items-center gap-0.5 mt-2 mb-1 overflow-x-auto pb-1 scrollbar-none border-t border-transparent"
+            className="flex items-center gap-0.5 mt-1 overflow-x-auto scrollbar-none"
             aria-label="Путь к папке"
           >
             {breadcrumbs.map((crumb, idx) => {
@@ -546,7 +544,7 @@ export function GalleryChrome({
                     disabled={isLast}
                     onClick={() => !isLast && onBreadcrumbNavigate(crumb.path)}
                     className={cn(
-                      'h-7 max-md:min-h-11 px-2 text-xs font-medium rounded-[var(--r-sm)] font-mono tracking-wide',
+                      'h-6 max-md:min-h-11 px-1.5 text-xs font-medium rounded-[var(--r-sm)] font-mono tracking-wide',
                       isLast
                         ? 'text-[var(--fg)] cursor-default opacity-90'
                         : 'text-[var(--obs-muted)] hover:text-[var(--amber)] hover:bg-[rgba(255,255,255,0.05)]',
@@ -566,7 +564,7 @@ export function GalleryChrome({
             #202). The layout switcher is global chrome, so a stable height is
             cheaper than a nicer empty screen. */}
         <div
-          className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-[14px] pb-3 scrollbar-none [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)]"
+          className="-mx-1 flex gap-1 overflow-x-auto px-1 pt-1.5 pb-0.5 scrollbar-none [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)]"
         >
           {LAYOUT_CHIPS.map(({ value, label, Icon, isNew }) => {
             const active = layout === value;
@@ -584,7 +582,7 @@ export function GalleryChrome({
                 aria-label={isNew ? `${label} NEW` : label}
                 onClick={() => onLayoutChange(value)}
                 className={cn(
-                  'flex items-center gap-1.5 shrink-0 rounded-[var(--r-md)] px-3 py-[7px] max-md:min-h-11 text-[12px] transition-all duration-[180ms] border',
+                  'flex items-center gap-1.5 shrink-0 rounded-[var(--r-md)] px-2.5 py-[5px] max-md:min-h-11 text-[12px] transition-all duration-[180ms] border',
                   active
                     ? 'gallery-chip-active relative font-semibold text-[var(--accent-on)]'
                     : 'font-medium text-[var(--obs-muted)] bg-[var(--surface-0)] border-[var(--surface-border)] hover:bg-[var(--accent-tint-soft)] hover:border-[var(--amber-border)] hover:text-[var(--amber)]',
