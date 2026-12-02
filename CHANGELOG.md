@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.3](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.2...v1.9.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **gallery:** клиентский лимитер загрузки миниатюр и backoff с jitter во всех раскладках ([#225](https://github.com/frostiks777/1pgWebGallery/issues/225), [#223](https://github.com/frostiks777/1pgWebGallery/issues/223)) ([45452d2](https://github.com/frostiks777/1pgWebGallery/commit/45452d2f900b94488cce911179f65e0a6fa0189b))
+* **gallery:** клиентский лимитер загрузки миниатюр и backoff с jitter во всех раскладках ([#225](https://github.com/frostiks777/1pgWebGallery/issues/225)) ([4c0ce86](https://github.com/frostiks777/1pgWebGallery/commit/4c0ce866dea15111739cbdca4c4dbe9b014a5d80))
+* **images:** кэшировать индекс .thumbs-v2 и ограничить параллелизм readDavThumb ([#224](https://github.com/frostiks777/1pgWebGallery/issues/224), [#223](https://github.com/frostiks777/1pgWebGallery/issues/223)) ([45ac1ac](https://github.com/frostiks777/1pgWebGallery/commit/45ac1ac74ce8d3d75874a14f005320c63dbd8c38))
+* **images:** кэшировать индекс .thumbs-v2 и ограничить параллелизм readDavThumb ([#224](https://github.com/frostiks777/1pgWebGallery/issues/224)) ([e47f2e0](https://github.com/frostiks777/1pgWebGallery/commit/e47f2e01a5469c9dc629e45ca3a528a74a3b0101))
+
 ## [1.9.2](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.1...v1.9.2) (2026-12-01)
 
 
