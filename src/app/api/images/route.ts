@@ -17,6 +17,12 @@ import { computeFocusFromThumbnail, writeFocusPoint, type FocusPoint } from '@/l
 import { findPhotoMtime } from '@/lib/photoListing';
 import { IMAGE_PRESETS, optimizeImage, thumbExt, isSharpAvailable, fmtBytes, type ImageSize } from '@/lib/imageOptimize';
 import { withSharpSlot, SharpQueueFullError } from '@/lib/sharpQueue';
+import {
+  DavReadQueueFullError,
+  lookupDavThumbInDir,
+  recordDavThumbWritten,
+  withDavReadSlot,
+} from '@/lib/davThumbIndex';
 import { MAX_VIDEO_BYTES as MAX_VIDEO_BYTES_LIMIT } from '@/lib/videoLimits';
 import { POSTER_PLACEHOLDER_PNG, POSTER_PLACEHOLDER_HEADERS } from '@/lib/posterPlaceholder';
 import {
@@ -168,11 +174,17 @@ async function readDavThumb(photo: string, size: ImageSize, mtimeMs: number | nu
   if (!WEBDAV_COLOCATED_ENABLED) return null;
   const c = dav();
   if (!c) return null;
+  const { dir, file } = davThumbPaths(photo, size, mtimeMs);
+  const fileName = colocatedThumbFileName(photo, mtimeMs, thumbExt());
+  const lookup = await lookupDavThumbInDir(c, dir, fileName);
+  if (lookup !== 'hit') return null;
+
   try {
-    const { file } = davThumbPaths(photo, size, mtimeMs);
-    const ab = await withTimeout(
-      c.getFileContents(file, { format: 'binary' }) as Promise<ArrayBuffer>,
-      10_000, `readThumb ${file}`,
+    const ab = await withDavReadSlot(() =>
+      withTimeout(
+        c.getFileContents(file, { format: 'binary' }) as Promise<ArrayBuffer>,
+        10_000, `readThumb ${file}`,
+      ),
     );
     const b = Buffer.from(ab);
     // Sanity: reject cached files that are suspiciously large (old unoptimised copies)
@@ -182,7 +194,10 @@ async function readDavThumb(photo: string, size: ImageSize, mtimeMs: number | nu
     }
     console.info(`[Images] DAV thumb HIT: ${file} (${fmtBytes(b.byteLength)})`);
     return b;
-  } catch { return null; }
+  } catch (err) {
+    if (err instanceof DavReadQueueFullError) throw err;
+    return null;
+  }
 }
 
 async function writeDavThumb(photo: string, size: ImageSize, mtimeMs: number | null, buf: Buffer): Promise<void> {
@@ -210,6 +225,7 @@ async function writeDavThumb(photo: string, size: ImageSize, mtimeMs: number | n
     if (ok === false) throw new Error(`putFileContents returned false for ${file}`);
     webdavWriteFailures = 0;
     webdavWriteLastFailure = 0;
+    recordDavThumbWritten(dir, colocatedThumbFileName(photo, mtimeMs, thumbExt()));
     console.info(`[Images] DAV thumb saved: ${file} (${fmtBytes(buf.byteLength)})`);
   } catch (err) {
     webdavWriteFailures++;
@@ -390,9 +406,20 @@ export async function GET(request: NextRequest) {
     if (tmpHit) return respond(tmpHit, 'HIT');
 
     // ── 2. .thumbs-v2/ co-located cache ─────────────────────────────────────
-    const thumbHit = isDemo
-      ? readLocalThumb(decoded, size, sourceMtime)
-      : await readDavThumb(decoded, size, sourceMtime);
+    let thumbHit: Buffer | null;
+    try {
+      thumbHit = isDemo
+        ? readLocalThumb(decoded, size, sourceMtime)
+        : await readDavThumb(decoded, size, sourceMtime);
+    } catch (err) {
+      if (err instanceof DavReadQueueFullError) {
+        return NextResponse.json(
+          { error: 'Image cache read queue is full' },
+          { status: 503, headers: { 'Retry-After': '3' } },
+        );
+      }
+      throw err;
+    }
 
     if (thumbHit) {
       writeTmpThumb(CACHE_DIR, decoded, size, sourceMtime, thumbHit);
