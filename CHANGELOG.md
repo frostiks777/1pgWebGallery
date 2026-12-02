@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.6...v1.10.0) (2026-12-02)
+
+
+### Features
+
+* **gallery:** add Justified and Editorial layouts, hide Bento and Wave ([d130b90](https://github.com/frostiks777/1pgWebGallery/commit/d130b90f9edd0933021afc4fe2da28d0fbd9343d))
+* **gallery:** add Justified and Editorial layouts, hide Bento and Wave ([addefac](https://github.com/frostiks777/1pgWebGallery/commit/addefac41891e549ada6183f311ad5274ebbf37b))
+
 ## [1.9.6](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.5...v1.9.6) (2026-12-02)
 
 
