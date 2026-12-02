@@ -161,7 +161,7 @@ upstream photo_gallery {
 server {
     listen 80;
     listen [::]:80;
-    server_name $DOMAIN www.$DOMAIN;
+    server_name $DOMAIN;
 
     access_log /var/log/nginx/photo-gallery.access.log;
     error_log /var/log/nginx/photo-gallery.error.log;

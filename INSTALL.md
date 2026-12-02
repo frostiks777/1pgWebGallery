@@ -189,7 +189,7 @@ upstream photo_gallery {
 server {
     listen 80;
     listen [::]:80;
-    server_name your-domain.com www.your-domain.com;
+    server_name your-domain.com;
 
     access_log /var/log/nginx/photo-gallery.access.log;
     error_log /var/log/nginx/photo-gallery.error.log;
@@ -275,7 +275,7 @@ systemctl status photo-gallery
 ### 16. SSL сертификат
 
 ```bash
-certbot --nginx -d your-domain.com -d www.your-domain.com
+certbot --nginx -d your-domain.com
 ```
 
 ---
