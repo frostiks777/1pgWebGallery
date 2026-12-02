@@ -2,8 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isAuthRequired, validateAuthCookie, checkPassword, buildAuthCookie } from '@/lib/auth';
 
 function getClientInfo(req: NextRequest): { ip: string; ua: string } {
-  const forwarded = req.headers.get('x-forwarded-for');
-  const ip = forwarded?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip') ?? 'unknown';
+  // Match src/proxy.ts getClientIp (#253): trust X-Real-IP from nginx first,
+  // then the rightmost X-Forwarded-For hop, so auth logs cannot be spoofed.
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  let ip = realIp || 'unknown';
+  if (!realIp) {
+    const forwarded = req.headers.get('x-forwarded-for');
+    if (forwarded) {
+      const hops = forwarded.split(',').map((h) => h.trim()).filter(Boolean);
+      if (hops.length > 0) ip = hops[hops.length - 1];
+    }
+  }
   const ua = req.headers.get('user-agent') ?? 'unknown';
   return { ip, ua };
 }
