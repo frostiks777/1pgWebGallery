@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.9.5](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.4...v1.9.5) (2026-12-02)
+
+
+### Bug Fixes
+
+* **generate:** извлекать постер видео один раз на все размеры и добавить таймаут скачивания ([#239](https://github.com/frostiks777/1pgWebGallery/issues/239)) ([aaf6a1b](https://github.com/frostiks777/1pgWebGallery/commit/aaf6a1bf01049a9227d7dd5d8736cc92e2827053))
+* **generate:** извлекать постер видео один раз на все размеры и добавить таймаут скачивания ([#239](https://github.com/frostiks777/1pgWebGallery/issues/239)) ([c5db13c](https://github.com/frostiks777/1pgWebGallery/commit/c5db13cd38f4ecee2bbf063b3e5eb77c022e84b2))
+* **images:** показывать Play-заглушку вместо ✕ при ошибке/503 постера видео ([#237](https://github.com/frostiks777/1pgWebGallery/issues/237)) ([8662c90](https://github.com/frostiks777/1pgWebGallery/commit/8662c90ede95033cd5163e849fb01d68a6fec98c))
+* **images:** показывать Play-заглушку вместо ✕ при ошибке/503 постера видео ([#237](https://github.com/frostiks777/1pgWebGallery/issues/237)) ([9c999d7](https://github.com/frostiks777/1pgWebGallery/commit/9c999d76cdeab1f7d8d6686fe32727d5fc294399))
+* **lightbox:** индикатор загрузки и повтор при сетевой ошибке видео ([#238](https://github.com/frostiks777/1pgWebGallery/issues/238)) ([3ec5c25](https://github.com/frostiks777/1pgWebGallery/commit/3ec5c25d91246294fe6c408efa56b7a4be40ebc5))
+* **lightbox:** индикатор загрузки и повтор при сетевой ошибке видео ([#238](https://github.com/frostiks777/1pgWebGallery/issues/238)) ([bcff289](https://github.com/frostiks777/1pgWebGallery/commit/bcff2893d883d21ed4a96c8f37d4cc4d772e1a8a))
+
 ## [1.9.4](https://github.com/frostiks777/1pgWebGallery/compare/v1.9.3...v1.9.4) (2026-12-02)
 
 
