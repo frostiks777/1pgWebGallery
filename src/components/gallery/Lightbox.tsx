@@ -14,6 +14,10 @@ import {
   EyeOff,
   Trash2,
   Star,
+  Play,
+  Pause,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
@@ -206,7 +210,15 @@ function LightboxContent({
 }) {
   const [index, setIndex] = useState(initialIndex);
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [immersive, setImmersive] = useState(false);
+  const [slideshow, setSlideshow] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const thumbStripRef = useRef<HTMLDivElement>(null);
   const thumbRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const isFirstRender = useRef(true);
@@ -251,11 +263,32 @@ function LightboxContent({
     (next: number) => {
       setIndex(next);
       setZoom(1);
+      setPan({ x: 0, y: 0 });
       // Per-image load/error state is reset by useRetryingImage when imageUrl
       // changes, so there is nothing to reset here.
     },
     [],
   );
+
+  const resetZoom = useCallback(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (typeof document === 'undefined') return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      containerRef.current?.requestFullscreen?.().catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
   useEffect(() => {
     const scroll = () => {
@@ -279,31 +312,72 @@ function LightboxContent({
   }, [goToIndex, index, photos.length]);
 
   const handleZoomIn = () => setZoom((z) => Math.min(z + 0.5, 3));
-  const handleZoomOut = () => setZoom((z) => Math.max(z - 0.5, 0.5));
+  const handleZoomOut = () => {
+    setZoom((z) => {
+      const next = Math.max(z - 0.5, 0.5);
+      if (next <= 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!slideshow || !isOpen || photos.length <= 1) return;
+    const timer = window.setInterval(handleNext, 4000);
+    return () => window.clearInterval(timer);
+  }, [slideshow, isOpen, photos.length, handleNext]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (!isOpen) return;
       switch (e.key) {
         case 'ArrowLeft':
+          setSlideshow(false);
           handlePrev();
           break;
         case 'ArrowRight':
+          setSlideshow(false);
           handleNext();
+          break;
+        case 'Home':
+          setSlideshow(false);
+          goToIndex(0);
+          break;
+        case 'End':
+          setSlideshow(false);
+          goToIndex(photos.length - 1);
           break;
         case 'Escape':
           onClose();
+          break;
+        case '0':
+          resetZoom();
           break;
         case '+':
         case '=':
           setZoom((z) => Math.min(z + 0.5, 3));
           break;
         case '-':
-          setZoom((z) => Math.max(z - 0.5, 0.5));
+          setZoom((z) => {
+            const next = Math.max(z - 0.5, 0.5);
+            if (next <= 1) setPan({ x: 0, y: 0 });
+            return next;
+          });
+          break;
+        case ' ': {
+          const tag = (e.target as HTMLElement | null)?.tagName;
+          if (tag !== 'BUTTON' && tag !== 'A' && tag !== 'VIDEO' && photos.length > 1) {
+            e.preventDefault();
+            setSlideshow((s) => !s);
+          }
+          break;
+        }
+        case 'f':
+        case 'F':
+          toggleFullscreen();
           break;
       }
     },
-    [isOpen, onClose, handlePrev, handleNext],
+    [isOpen, onClose, handlePrev, handleNext, goToIndex, photos.length, resetZoom, toggleFullscreen],
   );
 
   useEffect(() => {
@@ -328,8 +402,65 @@ function LightboxContent({
 
   const metaLine = formatSyntheticMeta(currentPhoto);
 
+  const chromeFadeClass = `transition-opacity duration-200 ${
+    immersive ? 'opacity-0 pointer-events-none' : 'opacity-100'
+  }`;
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (trailerUrl) return;
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.25 : -0.25;
+    setZoom((z) => {
+      const next = Math.min(3, Math.max(0.5, Number((z + delta).toFixed(2))));
+      if (next <= 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLImageElement>) => {
+    if (zoom <= 1) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDragging(true);
+    dragStartRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y, moved: false };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLImageElement>) => {
+    if (!dragStartRef.current) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragStartRef.current.moved = true;
+    setPan({ x: dragStartRef.current.panX + dx, y: dragStartRef.current.panY + dy });
+  };
+
+  const handlePointerUp = () => {
+    setIsDragging(false);
+    dragStartRef.current = null;
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (zoom > 1 || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!touchStartRef.current || zoom > 1) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartRef.current.x;
+    const dy = t.clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.2 && photos.length > 1) {
+      setSlideshow(false);
+      if (dx < 0) handleNext();
+      else handlePrev();
+    } else if (dy > 90 && dy > Math.abs(dx) * 1.4) {
+      onClose();
+    }
+  };
+
   return (
     <DialogContent
+      ref={containerRef}
       overlayClassName="gallery-lightbox-overlay"
       className="gallery-lightbox-content border-none bg-transparent p-0 shadow-none"
       style={{
@@ -344,7 +475,7 @@ function LightboxContent({
     >
       <DialogTitle className="sr-only">Просмотр фото — {currentPhoto.name}</DialogTitle>
 
-      <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-black/40 px-3 py-2 backdrop-blur-sm">
+      <div className={`flex shrink-0 items-center justify-between border-b border-white/10 bg-black/40 px-3 py-2 backdrop-blur-sm ${chromeFadeClass}`}>
         <div className="mr-2 min-w-0 flex-1 text-white">
           <p className="truncate text-sm font-medium">{currentPhoto.name}</p>
         </div>
@@ -358,9 +489,15 @@ function LightboxContent({
           >
             <ZoomOut className="h-4 w-4" />
           </Button>
-          <span className="min-w-[2.5rem] text-center font-mono text-xs tabular-nums text-white/80">
+          <button
+            type="button"
+            onClick={resetZoom}
+            className="min-w-[2.75rem] rounded px-1 py-1 text-center font-mono text-xs tabular-nums text-white/80 hover:bg-white/10 hover:text-white"
+            aria-label={`Масштаб ${Math.round(zoom * 100)}% — сбросить`}
+            title="Сбросить масштаб (0)"
+          >
             {Math.round(zoom * 100)}%
-          </span>
+          </button>
           <Button
             variant="ghost"
             size="icon"
@@ -369,6 +506,32 @@ function LightboxContent({
             aria-label="Увеличить"
           >
             <ZoomIn className="h-4 w-4" />
+          </Button>
+          {photos.length > 1 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSlideshow((s) => !s)}
+              className={
+                slideshow
+                  ? 'h-9 w-9 text-[var(--amber)] hover:bg-white/15'
+                  : 'h-9 w-9 text-white hover:bg-white/15'
+              }
+              aria-label={slideshow ? 'Пауза слайдшоу' : 'Запустить слайдшоу'}
+              title={slideshow ? 'Пауза слайдшоу (Пробел)' : 'Слайдшоу (Пробел)'}
+            >
+              {slideshow ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleFullscreen}
+            className="h-9 w-9 text-white hover:bg-white/15 max-sm:hidden"
+            aria-label={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}
+            title="На весь экран (F)"
+          >
+            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </Button>
           {onHidePhoto && (
             <Button
@@ -433,14 +596,19 @@ function LightboxContent({
         </div>
       </div>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/20">
+      <div
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/20"
+        onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         {photos.length > 1 && (
           <>
             <Button
               variant="ghost"
               size="icon"
               onClick={handlePrev}
-              className="absolute top-1/2 left-2 z-10 h-10 w-10 -translate-y-1/2 text-white hover:bg-white/15"
+              className={`absolute top-1/2 left-2 z-10 h-11 w-11 -translate-y-1/2 text-white hover:bg-white/15 ${chromeFadeClass}`}
               aria-label="Предыдущее фото"
             >
               <ChevronLeft className="h-7 w-7" />
@@ -449,7 +617,7 @@ function LightboxContent({
               variant="ghost"
               size="icon"
               onClick={handleNext}
-              className="absolute top-1/2 right-2 z-10 h-10 w-10 -translate-y-1/2 text-white hover:bg-white/15"
+              className={`absolute top-1/2 right-2 z-10 h-11 w-11 -translate-y-1/2 text-white hover:bg-white/15 ${chromeFadeClass}`}
               aria-label="Следующее фото"
             >
               <ChevronRight className="h-7 w-7" />
@@ -475,10 +643,29 @@ function LightboxContent({
         <img
           src={imageSrc}
           alt={currentPhoto.name}
-          className={`max-h-full max-w-full object-contain transition-all duration-300 ${
+          draggable={false}
+          onClick={() => {
+            if (trailerUrl || isDragging) return;
+            setImmersive((v) => !v);
+          }}
+          onDoubleClick={() => {
+            if (trailerUrl) return;
+            setZoom((z) => {
+              const next = z > 1 ? 1 : 2;
+              if (next <= 1) setPan({ x: 0, y: 0 });
+              return next;
+            });
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          className={`max-h-full max-w-full select-none object-contain ${
+            isDragging ? '' : 'transition-transform duration-200'
+          } ${zoom > 1 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'} ${
             isLoading || hasError ? 'opacity-0' : 'opacity-100'
           }`}
-          style={{ transform: `scale(${zoom})` }}
+          style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})` }}
           fetchPriority="high"
           onLoad={handleImageLoad}
           onError={handleImageError}
@@ -488,11 +675,11 @@ function LightboxContent({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-white/10 bg-black/50 px-4 py-2 text-center font-mono text-xs tracking-wide text-[rgba(233,228,217,0.75)]">
+      <div className={`shrink-0 border-t border-white/10 bg-black/50 px-4 py-2 text-center font-mono text-xs tracking-wide text-[rgba(233,228,217,0.75)] ${chromeFadeClass}`}>
         {currentPhoto.name} · {metaLine} · «кадр {index + 1}/{photos.length}»
       </div>
 
-      <div className="shrink-0 bg-gradient-to-t from-black/80 to-black/40 px-3 py-2">
+      <div className={`shrink-0 bg-gradient-to-t from-black/80 to-black/40 px-3 py-2 ${chromeFadeClass}`}>
         <div
           ref={thumbStripRef}
           className="scrollbar-lightbox flex max-w-full gap-2 overflow-x-auto px-[calc(50%-24px)] pb-1"
