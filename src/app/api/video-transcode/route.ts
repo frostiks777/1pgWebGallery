@@ -241,7 +241,12 @@ function snapshot() {
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  // Same contract as GET /api/images/generate (#116, #151, #254): status
+  // exposes the current video path and progress, which is owner telemetry.
+  if (isAuthRequired() && !validateAuthCookie(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   return NextResponse.json(snapshot());
 }
 
@@ -258,13 +263,14 @@ export async function POST(request: NextRequest) {
   //
   // The nightly timer calls this over the loopback interface without a cookie.
   // Next fills `x-forwarded-for` from the socket even for a direct local call,
-  // so the check is "the last hop is loopback": nginx APPENDS the real peer to
-  // anything the client sent, making the last hop trustworthy for outside
-  // traffic, while a direct local request has only 127.0.0.1 there.
+  // so the check is "the last hop is explicitly loopback" (never empty, #254):
+  // nginx APPENDS the real peer to anything the client sent, making the last
+  // hop trustworthy for outside traffic, while a direct local request has only
+  // 127.0.0.1 there.
   const forwarded = request.headers.get('x-forwarded-for') ?? '';
   const hops = forwarded.split(',').map((hop) => hop.trim()).filter(Boolean);
   const peer = hops.length > 0 ? hops[hops.length - 1] : '';
-  const isLocal = peer === '' || isLoopback(peer);
+  const isLocal = peer !== '' && isLoopback(peer);
   if (isAuthRequired() && !isLocal && !validateAuthCookie(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
