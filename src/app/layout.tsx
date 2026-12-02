@@ -49,7 +49,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning data-theme="light">
+    <html lang="ru" suppressHydrationWarning data-theme="light">
       <head>
         {/* Theme: obsidian:theme + data-theme; migrate legacy `theme` key */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var d=document.documentElement;var th=localStorage.getItem('obsidian:theme')||localStorage.getItem('theme');if(!th)th=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';d.setAttribute('data-theme',th==='dark'?'dark':'light');if(th==='dark')d.classList.add('dark');else d.classList.remove('dark');}catch(e){}})();` }} />

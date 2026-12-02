@@ -2,7 +2,7 @@
 
 import { Photo } from './types';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EyeOff, Trash2, RectangleHorizontal, Star, Play } from 'lucide-react';
+import { EyeOff, Trash2, RectangleHorizontal, Star, Play, ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
 import { useRetryingImage } from './useRetryingImage';
@@ -172,11 +172,9 @@ export const PhotoCard = memo(function PhotoCard({
           </div>
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-black">
-            <div className="mb-2 text-2xl" aria-hidden>
-              ⚠️
-            </div>
+            <ImageOff className="mb-2 h-6 w-6 text-[var(--obs-muted)]" aria-hidden />
             <p className="max-w-full truncate font-mono text-xs text-[var(--obs-muted)]">{photo.name}</p>
-            <p className="mt-1 text-xs text-red-400">Failed to load</p>
+            <p className="mt-1 text-xs text-red-400">Не удалось загрузить</p>
           </div>
         )
       ) : (
@@ -314,7 +312,7 @@ export const PhotoCard = memo(function PhotoCard({
           {onHidePhoto && (
             <button
               type="button"
-              className="pointer-events-auto rounded-full border border-white/10 bg-black/50 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/70 group-hover:opacity-100"
+              className="pointer-events-auto rounded-full border border-white/10 bg-black/50 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/70 group-hover:opacity-100 group-focus-within:opacity-100"
               title="Скрыть фото"
               aria-label="Скрыть фото"
               onClick={(e) => {
@@ -328,7 +326,7 @@ export const PhotoCard = memo(function PhotoCard({
           {onDeletePhoto && (
             <button
               type="button"
-              className="pointer-events-auto rounded-full bg-red-500/70 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-red-600/90 group-hover:opacity-100"
+              className="pointer-events-auto rounded-full bg-red-500/70 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-red-600/90 group-hover:opacity-100 group-focus-within:opacity-100"
               title="Удалить фото"
               aria-label="Удалить фото"
               onClick={(e) => {
@@ -346,7 +344,7 @@ export const PhotoCard = memo(function PhotoCard({
                 'pointer-events-auto rounded-full p-1.5 backdrop-blur-sm transition-opacity',
                 isPanorama
                   ? 'bg-blue-500/80 text-white opacity-100 hover:bg-blue-600/90'
-                  : 'bg-black/50 text-white/70 opacity-0 hover:bg-black/70 hover:text-white group-hover:opacity-100',
+                  : 'bg-black/50 text-white/70 opacity-0 hover:bg-black/70 hover:text-white group-hover:opacity-100 group-focus-within:opacity-100',
               )}
               title={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
               aria-label={isPanorama ? 'Снять отметку панорамы' : 'Отметить как панораму'}
@@ -361,7 +359,7 @@ export const PhotoCard = memo(function PhotoCard({
           {onToggleCover && !isCover && (
             <button
               type="button"
-              className="pointer-events-auto rounded-full bg-black/50 p-1.5 text-white/70 opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/70 hover:text-white group-hover:opacity-100"
+              className="pointer-events-auto rounded-full bg-black/50 p-1.5 text-white/70 opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/70 hover:text-white group-hover:opacity-100 group-focus-within:opacity-100"
               title="Сделать обложкой папки"
               aria-label="Сделать обложкой папки"
               onClick={(e) => {

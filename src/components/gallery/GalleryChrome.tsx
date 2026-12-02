@@ -83,8 +83,8 @@ const LAYOUT_CHIPS: {
   { value: 'honeycomb', label: 'Honeycomb', Icon: IconHoneycomb },
   { value: 'minimalism', label: 'Minimal', Icon: IconMinimal },
   { value: 'album', label: 'Album', Icon: IconAlbum },
-  { value: 'justified', label: 'Justified', Icon: IconJustified, isNew: true },
-  { value: 'editorial', label: 'Editorial', Icon: IconEditorial, isNew: true },
+  { value: 'justified', label: 'Justified', Icon: IconJustified },
+  { value: 'editorial', label: 'Editorial', Icon: IconEditorial },
 ];
 
 function sortLabel(opt: SortOption): { line: string; arrow: string } {
@@ -285,7 +285,7 @@ function ToolbarSortGenRefreshTheme({
             <IconRefresh className={cn('h-4 w-4', (isLoading || isFoldersLoading) && 'animate-spin')} />
           </button>
         </TooltipTrigger>
-        <TooltipContent>Refresh</TooltipContent>
+        <TooltipContent>Обновить</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -448,7 +448,7 @@ export function GalleryChrome({
         <SheetContent side="right" className="w-[min(100%,320px)] border-[var(--rule)] bg-[var(--bg-elev)]">
           <SheetHeader>
             <SheetTitle className="font-mono text-xs tracking-[0.18em] uppercase text-[var(--obs-muted)]">
-              Menu
+              Меню
             </SheetTitle>
           </SheetHeader>
           <div className="flex flex-col gap-3 px-4 pb-6">
@@ -523,7 +523,7 @@ export function GalleryChrome({
                     disabled={isLast}
                     onClick={() => !isLast && onBreadcrumbNavigate(crumb.path)}
                     className={cn(
-                      'h-7 px-2 text-xs font-medium rounded-[var(--r-sm)] font-mono tracking-wide',
+                      'h-7 max-md:min-h-11 px-2 text-xs font-medium rounded-[var(--r-sm)] font-mono tracking-wide',
                       isLast
                         ? 'text-[var(--fg)] cursor-default opacity-90'
                         : 'text-[var(--obs-muted)] hover:text-[var(--amber)] hover:bg-[rgba(255,255,255,0.05)]',
@@ -561,7 +561,7 @@ export function GalleryChrome({
                 aria-label={isNew ? `${label} NEW` : label}
                 onClick={() => onLayoutChange(value)}
                 className={cn(
-                  'flex items-center gap-1.5 shrink-0 rounded-[var(--r-md)] px-3 py-[7px] text-[12px] transition-all duration-[180ms] border',
+                  'flex items-center gap-1.5 shrink-0 rounded-[var(--r-md)] px-3 py-[7px] max-md:min-h-11 text-[12px] transition-all duration-[180ms] border',
                   active
                     ? 'gallery-chip-active relative font-semibold text-[var(--accent-on)]'
                     : 'font-medium text-[var(--obs-muted)] bg-[var(--surface-0)] border-[var(--surface-border)] hover:bg-[var(--accent-tint-soft)] hover:border-[var(--amber-border)] hover:text-[var(--amber)]',
@@ -605,7 +605,7 @@ export function GalleryCountRow({
     <div className="gallery-grid-shell mt-5 pt-1 pb-1">
       <div className="flex items-center gap-3 text-xs font-mono uppercase tracking-[0.18em] text-[var(--obs-muted)]">
         <span className="min-w-0 shrink whitespace-normal sm:whitespace-nowrap">
-          {photoCount} photos · {layoutLabel} · {sortLine} {sortArrow}
+          {photoCount} фото · {layoutLabel} · {sortLine} {sortArrow}
         </span>
         <span className="h-px min-w-[2rem] flex-1 bg-[var(--rule)]" aria-hidden />
       </div>

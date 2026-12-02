@@ -95,7 +95,7 @@ test.describe('video poster placeholder (#184)', () => {
     const card = page.locator('.obs-photo-card').filter({ hasText: 'C1122.MP4' }).first();
     await expect(card).toBeVisible();
     await expect(card.locator('img')).toHaveCount(1);
-    await expect(page.getByText('Failed to load')).toHaveCount(0);
+    await expect(page.getByText('Не удалось загрузить')).toHaveCount(0);
     // The card does ask for a poster: that request is what lets a batch-generated
     // poster appear later without any client change.
     expect(posterRequests.some((url) => url.includes('C1122.MP4'))).toBe(true);
