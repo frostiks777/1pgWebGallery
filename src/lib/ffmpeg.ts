@@ -1,9 +1,12 @@
 import { execFile } from 'child_process';
+import crypto from 'crypto';
+import http from 'http';
 import { promisify } from 'util';
 import fs from 'fs';
 import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import type { Readable } from 'stream';
 
 const execFileAsync = promisify(execFile);
 
@@ -174,8 +177,15 @@ export async function extractFrameAt(
   const { width, quality = '4' } = opts;
   const seek = Math.max(0, atSeconds).toFixed(3);
 
+  const isHttp = videoFile.startsWith('http://') || videoFile.startsWith('https://');
+
   const build = (keyframeOnly: boolean) => {
     const args = ['-y'];
+    if (isHttp) {
+      // Enable HTTP Range seeking (needed for MP4/MOV with trailing moov atom)
+      // and cap stalled reads at 30 s (microseconds).
+      args.push('-seekable', '1', '-rw_timeout', '30000000');
+    }
     if (keyframeOnly) args.push('-skip_frame', 'nokey');
     args.push('-ss', seek, '-i', videoFile, '-frames:v', '1', '-threads', '1', '-an', '-sn');
     if (width) args.push('-vf', `scale=${width}:-1:flags=bicubic`);
@@ -281,6 +291,215 @@ export async function extractVideoPosterFromFile(
     });
     return await fsp.readFile(frameFile);
   } finally {
+    await removeTempDir(workDir);
+  }
+}
+
+export interface RangeVideoSource {
+  /** Total byte length of the video (from WebDAV stat). */
+  totalSize: number;
+  /** Opens a ranged stream for [start, end] inclusive, honouring `signal` for early abort. */
+  openRange: (start: number, end: number, signal: AbortSignal) => Readable;
+}
+
+/** Max cumulative bytes streamed to ffmpeg for one poster (~2–10 MB is typical even for 2 GB 4K MP4s). */
+const DEFAULT_POSTER_RANGE_BUDGET_BYTES = 64 * 1024 * 1024;
+
+function parseByteRange(
+  header: string | undefined,
+  totalSize: number,
+): { start: number; end: number } | 'invalid' | null {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m) return 'invalid';
+  const [, startStr, endStr] = m;
+  if (startStr === '' && endStr === '') return 'invalid';
+
+  let start: number;
+  let end: number;
+  if (startStr === '') {
+    const suffix = parseInt(endStr, 10);
+    if (!Number.isFinite(suffix) || suffix <= 0) return 'invalid';
+    start = Math.max(0, totalSize - suffix);
+    end = totalSize - 1;
+  } else {
+    start = parseInt(startStr, 10);
+    end = endStr === '' ? totalSize - 1 : parseInt(endStr, 10);
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalSize) {
+    return 'invalid';
+  }
+  return { start, end: Math.min(end, totalSize - 1) };
+}
+
+/**
+ * Extracts a single poster frame by feeding ffmpeg through a short-lived
+ * loopback HTTP Range proxy (`127.0.0.1:0`).
+ *
+ * Why a loopback proxy instead of downloading to `/tmp` or passing the WebDAV
+ * URL directly to ffmpeg:
+ *  - Downloading a 1–2 GB concert clip to `/tmp` for one frame wastes network
+ *    and risks filling the 20 GB VPS root partition; HTTP Range lets ffmpeg
+ *    read only the `moov` atom + first keyframe (~2–10 MB total).
+ *  - Passing WebDAV credentials in ffmpeg's CLI `-headers` would expose them
+ *    in `/proc/<pid>/cmdline` and break on cross-origin WebDAV redirects.
+ *    Proxying through the existing `webdav` client keeps auth in-process.
+ *
+ * Callers must hold the poster reservation ({@link tryReservePosterSlot}) and
+ * call this inside {@link withFfmpegSlot}.
+ */
+export async function extractVideoPosterViaRange(
+  source: RangeVideoSource,
+  opts: { width?: number; maxBytes?: number } = {},
+): Promise<{ poster: Buffer; bytesRead: number; requests: number }> {
+  const { totalSize } = source;
+  if (!Number.isFinite(totalSize) || totalSize <= 0) {
+    throw new Error('Range poster extraction requires a known positive totalSize');
+  }
+
+  const maxBytes = opts.maxBytes ?? DEFAULT_POSTER_RANGE_BUDGET_BYTES;
+  const tokenPath = `/${crypto.randomBytes(16).toString('hex')}.mp4`;
+  const activeControllers = new Set<AbortController>();
+  let bytesRead = 0;
+  let requests = 0;
+
+  const server = http.createServer((req, res) => {
+    if (req.url !== tokenPath) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+
+    if (req.method === 'HEAD') {
+      res.writeHead(200, {
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(totalSize),
+        'Content-Type': 'application/octet-stream',
+      });
+      res.end();
+      return;
+    }
+
+    if (req.method !== 'GET') {
+      res.writeHead(405);
+      res.end();
+      return;
+    }
+
+    const parsed = parseByteRange(req.headers.range, totalSize);
+    if (parsed === 'invalid') {
+      res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+      res.end();
+      return;
+    }
+
+    if (bytesRead >= maxBytes) {
+      res.writeHead(413);
+      res.end();
+      return;
+    }
+
+    const start = parsed ? parsed.start : 0;
+    const end = parsed ? parsed.end : totalSize - 1;
+    const contentLength = end - start + 1;
+    requests += 1;
+
+    const ac = new AbortController();
+    activeControllers.add(ac);
+
+    let upstream: Readable;
+    try {
+      upstream = source.openRange(start, end, ac.signal);
+    } catch {
+      activeControllers.delete(ac);
+      res.writeHead(502);
+      res.end();
+      return;
+    }
+
+    const teardown = () => {
+      if (!ac.signal.aborted) ac.abort();
+      activeControllers.delete(ac);
+      if (!upstream.destroyed) upstream.destroy();
+    };
+
+    res.on('close', teardown);
+
+    if (parsed) {
+      res.writeHead(206, {
+        'Accept-Ranges': 'bytes',
+        'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+        'Content-Length': String(contentLength),
+        'Content-Type': 'application/octet-stream',
+      });
+    } else {
+      res.writeHead(200, {
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(contentLength),
+        'Content-Type': 'application/octet-stream',
+      });
+    }
+
+    upstream.on('data', (chunk: Buffer) => {
+      bytesRead += chunk.length;
+      if (bytesRead > maxBytes) {
+        teardown();
+        if (!res.destroyed) res.destroy();
+        return;
+      }
+      if (!res.destroyed) {
+        if (!res.write(chunk)) upstream.pause();
+      }
+    });
+
+    res.on('drain', () => {
+      if (!upstream.destroyed) upstream.resume();
+    });
+
+    upstream.on('end', () => {
+      activeControllers.delete(ac);
+      if (!res.writableEnded && !res.destroyed) res.end();
+    });
+
+    upstream.on('error', () => {
+      teardown();
+      if (!res.destroyed) res.destroy();
+    });
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+
+  const addr = server.address();
+  if (!addr || typeof addr === 'string') {
+    server.close();
+    throw new Error('Failed to bind loopback range proxy');
+  }
+
+  const url = `http://127.0.0.1:${addr.port}${tokenPath}`;
+  const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vposter-'));
+  const frameFile = path.join(workDir, 'poster.jpg');
+
+  try {
+    await extractFrameAt(url, frameFile, POSTER_AT_SECONDS, {
+      quality: '2',
+      width: Math.min(opts.width ?? POSTER_MAX_WIDTH, POSTER_MAX_WIDTH),
+    });
+    const poster = await fsp.readFile(frameFile);
+    return { poster, bytesRead, requests };
+  } finally {
+    for (const ac of activeControllers) {
+      if (!ac.signal.aborted) ac.abort();
+    }
+    activeControllers.clear();
+    server.closeAllConnections?.();
+    await new Promise<void>(resolve => server.close(() => resolve()));
     await removeTempDir(workDir);
   }
 }

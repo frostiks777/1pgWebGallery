@@ -31,6 +31,7 @@ import {
   withFfmpegSlot,
   extractVideoPosterBuffer,
   extractVideoPosterFromFile,
+  extractVideoPosterViaRange,
 } from '@/lib/ffmpeg';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -436,6 +437,10 @@ export async function GET(request: NextRequest) {
 
     // Validate the cheap parts (existence, size) BEFORE taking any slot: a
     // 404/413 must not sit in the sharp queue behind real work.
+    // For WebDAV videos we record `webdavVideoSize` without rejecting upfront:
+    // HTTP Range poster extraction reads only ~2–10 MB regardless of file size;
+    // MAX_VIDEO_BYTES only caps the full-file fallback if Range fails.
+    let webdavVideoSize: number | null = null;
     if (isDemo) {
       if (!demoFile || !demoStat) {
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -444,10 +449,7 @@ export async function GET(request: NextRequest) {
         return posterPlaceholderResponse();
       }
     } else if (isVideo) {
-      const vsize = await statSize(decoded);
-      if (vsize !== null && vsize > MAX_VIDEO_BYTES) {
-        return posterPlaceholderResponse();
-      }
+      webdavVideoSize = await statSize(decoded);
     }
 
     // ── 3. Poster extraction (videos only) ──────────────────────────────────
@@ -477,27 +479,60 @@ export async function GET(request: NextRequest) {
             extractVideoPosterBuffer(original, { width: VIDEO_POSTER_WIDTH }),
           );
         } else {
-          // Stream to a scratch file, take one frame, delete the file — all
-          // inside the single global ffmpeg slot, so at most one source video
-          // exists on this box at any moment. See fetchVideoToFile for why this
-          // is not fetchOriginal.
-          const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vsrc-'));
-          const videoPath = path.join(workDir, 'src.mp4');
-          try {
-            poster = await withFfmpegSlot(async () => {
-              await fetchVideoToFile(decoded, videoPath);
-              return extractVideoPosterFromFile(videoPath, { width: VIDEO_POSTER_WIDTH });
-            });
-          } finally {
-            // Awaited, and a failure is logged with the path: the old fire-and-forget
-            // `rm` swallowed ENOTEMPTY while the write stream still held the file,
-            // leaving a partial video in /tmp forever (#100).
-            try {
-              await fsp.rm(workDir, { recursive: true, force: true });
-            } catch (cleanupErr) {
-              console.warn('[Images] failed to remove temp dir', workDir, cleanupErr);
+          // Prefer HTTP Range poster extraction (zero /tmp video storage, works
+          // for 1–2 GB concert clips by reading only moov + first keyframe).
+          // Fall back to streaming into /tmp only when Range fails AND the file
+          // fits within MAX_VIDEO_BYTES.
+          const c = dav();
+          if (!c) throw new Error('WebDAV not configured');
+          const p = decoded.startsWith('/') ? decoded : '/' + decoded;
+
+          poster = await withFfmpegSlot(async () => {
+            if (webdavVideoSize !== null && webdavVideoSize > 0) {
+              try {
+                const res = await extractVideoPosterViaRange(
+                  {
+                    totalSize: webdavVideoSize,
+                    openRange: (start, end, signal) =>
+                      c.createReadStream(p, { range: { start, end }, signal }) as unknown as Readable,
+                  },
+                  { width: VIDEO_POSTER_WIDTH },
+                );
+                console.info(
+                  `[Images] poster via range: ${p} (${(res.bytesRead / 1048576).toFixed(1)} MB / ${(webdavVideoSize / 1048576).toFixed(1)} MB, ${res.requests} reqs)`,
+                );
+                return res.poster;
+              } catch (rangeErr) {
+                if (webdavVideoSize > MAX_VIDEO_BYTES) {
+                  console.warn(
+                    `[Images] range poster failed for oversized video ${p} (${(webdavVideoSize / 1048576).toFixed(1)} MB):`,
+                    rangeErr instanceof Error ? rangeErr.message : String(rangeErr),
+                  );
+                  throw new VideoTooLargeError();
+                }
+                console.warn(
+                  `[Images] range poster failed for ${p}, falling back to full download:`,
+                  rangeErr instanceof Error ? rangeErr.message : String(rangeErr),
+                );
+              }
             }
-          }
+
+            const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vsrc-'));
+            const videoPath = path.join(workDir, 'src.mp4');
+            try {
+              await fetchVideoToFile(decoded, videoPath);
+              return await extractVideoPosterFromFile(videoPath, { width: VIDEO_POSTER_WIDTH });
+            } finally {
+              // Awaited, and a failure is logged with the path: the old fire-and-forget
+              // `rm` swallowed ENOTEMPTY while the write stream still held the file,
+              // leaving a partial video in /tmp forever (#100).
+              try {
+                await fsp.rm(workDir, { recursive: true, force: true });
+              } catch (cleanupErr) {
+                console.warn('[Images] failed to remove temp dir', workDir, cleanupErr);
+              }
+            }
+          });
         }
       } catch (err) {
         // Same answer as when the size is known up front: the file is not broken,

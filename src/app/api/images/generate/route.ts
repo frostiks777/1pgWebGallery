@@ -10,7 +10,13 @@ import { getWebDAVClient } from '@/lib/webdav';
 import { isAuthRequired, validateAuthCookie } from '@/lib/auth';
 import { isVideoFile, stemOf } from '@/lib/videoExt';
 import { isImageFile } from '@/lib/imageExt';
-import { hasFfmpeg, withFfmpegSlot, extractVideoPosterFromFile, extractVideoPosterBuffer } from '@/lib/ffmpeg';
+import {
+  hasFfmpeg,
+  withFfmpegSlot,
+  extractVideoPosterFromFile,
+  extractVideoPosterBuffer,
+  extractVideoPosterViaRange,
+} from '@/lib/ffmpeg';
 import { VIDEO_POSTER_WIDTH } from '@/lib/imagePresets';
 import { DEFAULT_COLOCATED_THUMBS_DIR } from '@/lib/cacheVersions';
 import { imageCacheHash, colocatedThumbFileName, photoParentDir } from '@/lib/imageCacheKey';
@@ -37,10 +43,36 @@ async function videoPosterViaFile(
   width?: number,
 ): Promise<Buffer> {
   const p = photoPath.startsWith('/') ? photoPath : '/' + photoPath;
-  const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vgen-'));
-  const videoPath = path.join(workDir, 'src.mp4');
+  let totalSize: number | null = null;
   try {
-    return await withFfmpegSlot(async () => {
+    const stat = await withTimeout(client.stat(p), 10_000, `stat ${p}`);
+    const s = 'data' in stat ? stat.data : stat;
+    if (typeof s.size === 'number' && s.size > 0) totalSize = s.size;
+  } catch { /* fall back to full download */ }
+
+  return await withFfmpegSlot(async () => {
+    if (totalSize !== null) {
+      try {
+        const res = await extractVideoPosterViaRange(
+          {
+            totalSize,
+            openRange: (start, end, signal) =>
+              client.createReadStream(p, { range: { start, end }, signal }) as unknown as Readable,
+          },
+          { width },
+        );
+        return res.poster;
+      } catch (rangeErr) {
+        console.warn(
+          `[Generate] range poster failed for ${p}, falling back to full download:`,
+          rangeErr instanceof Error ? rangeErr.message : String(rangeErr),
+        );
+      }
+    }
+
+    const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vgen-'));
+    const videoPath = path.join(workDir, 'src.mp4');
+    try {
       const src = client.createReadStream(p) as unknown as Readable;
       try {
         await withTimeout(
@@ -52,18 +84,18 @@ async function videoPosterViaFile(
         src.destroy();
         throw err;
       }
-      return extractVideoPosterFromFile(videoPath, { width });
-    });
-  } finally {
-    // Awaited and logged, like the route that serves posters: a fire-and-forget
-    // `rm` can lose the race with the still-open write stream and leave a
-    // partial video in /tmp for good (issue #100).
-    try {
-      await fsp.rm(workDir, { recursive: true, force: true });
-    } catch (cleanupErr) {
-      console.warn('[Generate] failed to remove temp dir', workDir, cleanupErr);
+      return await extractVideoPosterFromFile(videoPath, { width });
+    } finally {
+      // Awaited and logged, like the route that serves posters: a fire-and-forget
+      // `rm` can lose the race with the still-open write stream and leave a
+      // partial video in /tmp for good (issue #100).
+      try {
+        await fsp.rm(workDir, { recursive: true, force: true });
+      } catch (cleanupErr) {
+        console.warn('[Generate] failed to remove temp dir', workDir, cleanupErr);
+      }
     }
-  }
+  });
 }
 
 interface GenerateStatus {
