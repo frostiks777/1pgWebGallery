@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.15.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.14.0...v1.15.0) (2026-12-03)
+
+
+### Features
+
+* **video:** extract posters via HTTP Range loopback proxy ([a38210e](https://github.com/frostiks777/1pgWebGallery/commit/a38210e359e43bb80b7d2c57ccaab3494d9ec3f8))
+
+
+### Bug Fixes
+
+* **build:** remove browserslist causing SWC ES5 fallback and _ref crash ([a933d36](https://github.com/frostiks777/1pgWebGallery/commit/a933d36f7ff4836eb1646e8cf57bde24bce6dd23))
+
 ## [1.14.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.13.0...v1.14.0) (2026-12-03)
 
 
