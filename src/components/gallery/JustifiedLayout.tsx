@@ -46,15 +46,10 @@ function packRows(
 
   const flush = (isLastRow: boolean) => {
     if (current.length === 0) return;
-    const totalGap = GAP_PX * (current.length - 1);
-    const availableWidth = Math.max(1, containerWidth - totalGap);
-    const naturalRowHeight = availableWidth / ratioSum;
-
-    // Never clamp height above naturalRowHeight: forcing a taller row makes
-    // sum(ratio * height) + gaps exceed containerWidth and overflow right.
-    const height = isLastRow
-      ? Math.min(naturalRowHeight, targetHeight * 1.15)
-      : Math.min(naturalRowHeight, targetHeight * 1.55);
+    // #283: keep every row at a deterministic targetHeight so late-loading
+    // thumbnails never shift rows below (eliminates CLS 0.144). Individual
+    // tiles still scale proportionally inside their row via `flexGrow: ratio`.
+    const height = targetHeight;
 
     rows.push({
       height,
@@ -72,13 +67,15 @@ function packRows(
 
   for (let i = 0; i < photos.length; i++) {
     const photo = photos[i];
+    // Pack row membership using deterministic default ratios so images never
+    // jump between rows as thumbnails finish loading (#283).
     const defaultRatio = panoramaSet.has(photo.path) ? 2.4 : 1.5;
     const ratio = ratios[photo.path] ?? defaultRatio;
 
     // If adding this item overshoots containerWidth, flush before it when the
     // current row is already closer to targetHeight than the overcrowded row.
     if (current.length > 0) {
-      const nextRatioSum = ratioSum + ratio;
+      const nextRatioSum = ratioSum + defaultRatio;
       const nextGap = GAP_PX * current.length;
       const nextProjectedWidth = nextRatioSum * targetHeight + nextGap;
       if (nextProjectedWidth > containerWidth) {
@@ -91,7 +88,7 @@ function packRows(
     }
 
     current.push({ photo, index: i, ratio });
-    ratioSum += ratio;
+    ratioSum += defaultRatio;
 
     const totalGap = GAP_PX * (current.length - 1);
     const projectedWidth = ratioSum * targetHeight + totalGap;
