@@ -16,6 +16,7 @@ import {
   TooltipProvider,
 } from '@/components/ui/tooltip';
 import { JustifiedLayout } from '@/components/gallery/JustifiedLayout';
+import { TimelineView, groupPhotosByMonth } from '@/components/gallery/TimelineView';
 import {
   GalleryChrome,
   GalleryCountRow,
@@ -99,13 +100,13 @@ function layoutCountLabel(layout: CollageLayout): string {
 function sortCountParts(opt: SortOption): { line: string; arrow: string } {
   switch (opt) {
     case 'name-asc':
-      return { line: 'NAME', arrow: '↑' };
+      return { line: 'ИМЯ', arrow: '↑' };
     case 'name-desc':
-      return { line: 'NAME', arrow: '↓' };
+      return { line: 'ИМЯ', arrow: '↓' };
     case 'date-asc':
-      return { line: 'DATE', arrow: '↑' };
+      return { line: 'ДАТА', arrow: '↑' };
     case 'date-desc':
-      return { line: 'DATE', arrow: '↓' };
+      return { line: 'ДАТА', arrow: '↓' };
   }
 }
 
@@ -251,7 +252,7 @@ export default function GalleryPage() {
   );
   const subscribeReducedMotion = useCallback(
     (onChange: () => void) => {
-      if (!reducedMotionQuery) return () => {};
+      if (!reducedMotionQuery) return () => { };
       reducedMotionQuery.addEventListener('change', onChange);
       return () => reducedMotionQuery.removeEventListener('change', onChange);
     },
@@ -308,9 +309,9 @@ export default function GalleryPage() {
   const photos = useMemo(() => {
     const sorted = [...originalPhotos].sort((a, b) => {
       switch (sortOption) {
-        case 'name-asc':  return a.name.localeCompare(b.name, undefined, { numeric: true });
+        case 'name-asc': return a.name.localeCompare(b.name, undefined, { numeric: true });
         case 'name-desc': return b.name.localeCompare(a.name, undefined, { numeric: true });
-        case 'date-asc':  return new Date(a.lastModified).getTime() - new Date(b.lastModified).getTime();
+        case 'date-asc': return new Date(a.lastModified).getTime() - new Date(b.lastModified).getTime();
         case 'date-desc': return new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime();
         default: return 0;
       }
@@ -406,7 +407,7 @@ export default function GalleryPage() {
       // On failure `authResolved` stays false on purpose: guessing "no gate"
       // and mutating would reintroduce the anonymous 401 (#199); covers just
       // stay uninitialised until the next page load.
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const [folders, setFolders] = useState<FolderInfo[]>([]);
@@ -435,7 +436,7 @@ export default function GalleryPage() {
       fetch(`/api/panoramas${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
       fetch(`/api/covers${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
     ]).then(([hiddenData, panoramaData, coverData]) => {
-      if (Array.isArray(hiddenData.paths))   setHiddenPaths(hiddenData.paths);
+      if (Array.isArray(hiddenData.paths)) setHiddenPaths(hiddenData.paths);
       if (Array.isArray(panoramaData.paths)) setPanoramaPaths(panoramaData.paths);
       // Always write the key, empty list included: its presence is what marks
       // this folder's covers as loaded.
@@ -466,7 +467,7 @@ export default function GalleryPage() {
         // that were never persisted.
         if (resp.ok) setCoverPaths(firstN);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [authResolved, authRequired, isAuthenticated, coversInitialized, coverPaths.length, isLoading, photos, currentPath, MAX_COVERS, setCoverPaths]);
 
   // Scroll-to-top: show button after scrolling 300px
@@ -517,7 +518,7 @@ export default function GalleryPage() {
   }, []);
 
   const fetchGenerateStatus = useCallback(
-    () => fetch('/api/images/generate').then((r) => r.json()).then(applyGenerateStatus).catch(() => {}),
+    () => fetch('/api/images/generate').then((r) => r.json()).then(applyGenerateStatus).catch(() => { }),
     [applyGenerateStatus],
   );
 
@@ -536,7 +537,7 @@ export default function GalleryPage() {
       .then((data) => {
         if (!cancelled) applyGenerateStatus(data);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -786,7 +787,7 @@ export default function GalleryPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: photo.path, dir: currentPath }),
       });
-    } catch {}
+    } catch { }
   }, [currentPath, lightboxOpen, photos, hiddenPaths]);
 
   const handleShowAll = useCallback(async () => {
@@ -797,7 +798,7 @@ export default function GalleryPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ paths: [], dir: currentPath }),
       });
-    } catch {}
+    } catch { }
   }, [currentPath]);
 
   const handleDeletePhoto = useCallback((photo: Photo) => {
@@ -829,7 +830,7 @@ export default function GalleryPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ paths: deletePendingPaths, dir: currentPath }),
       });
-    } catch {}
+    } catch { }
 
     // The sorted view is derived from originalPhotos, so dropping the photos
     // here is enough — the gallery re-sorts itself.
@@ -854,7 +855,7 @@ export default function GalleryPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: photo.path, dir: currentPath }),
       });
-    } catch {}
+    } catch { }
   }, [currentPath, panoramaPaths]);
 
   const handleToggleCover = useCallback(async (photo: Photo) => {
@@ -867,7 +868,7 @@ export default function GalleryPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ path: photo.path, dir: currentPath }),
         });
-      } catch {}
+      } catch { }
     } else {
       setCoverPaths((prev) => {
         if (prev.length >= MAX_COVERS) return [...prev.slice(1), photo.path];
@@ -879,7 +880,7 @@ export default function GalleryPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ path: photo.path, dir: currentPath }),
         });
-      } catch {}
+      } catch { }
     }
   }, [currentPath, coverPaths, MAX_COVERS]);
 
@@ -927,7 +928,7 @@ export default function GalleryPage() {
   const sortedFolders = useMemo(() => {
     return [...folders].sort((a, b) => {
       switch (sortOption) {
-        case 'name-asc':  return a.name.localeCompare(b.name, undefined, { numeric: true });
+        case 'name-asc': return a.name.localeCompare(b.name, undefined, { numeric: true });
         case 'name-desc': return b.name.localeCompare(a.name, undefined, { numeric: true });
         case 'date-asc': {
           const ta = a.lastModified ? new Date(a.lastModified).getTime() : 0;
@@ -939,15 +940,19 @@ export default function GalleryPage() {
           const tb = b.lastModified ? new Date(b.lastModified).getTime() : 0;
           return ta !== tb ? tb - ta : a.name.localeCompare(b.name, undefined, { numeric: true });
         }
-        default:          return a.name.localeCompare(b.name, undefined, { numeric: true });
+        default: return a.name.localeCompare(b.name, undefined, { numeric: true });
       }
     });
   }, [folders, sortOption]);
 
-  const renderLayout = useMemo(() => {
+  const renderLayoutFor = useCallback((items: Photo[]) => {
+    const onSectionPhotoClick = (photo: Photo, localIndex: number) => {
+      const globalIdx = filteredPhotos.findIndex((p) => p.path === photo.path);
+      handlePhotoClick(photo, globalIdx >= 0 ? globalIdx : localIndex);
+    };
     const commonProps = {
-      photos: filteredPhotos,
-      onPhotoClick: handlePhotoClick,
+      photos: items,
+      onPhotoClick: onSectionPhotoClick,
       onHidePhoto: handleHidePhoto,
       onDeletePhoto: handleDeletePhoto,
       panoramaPaths,
@@ -956,17 +961,36 @@ export default function GalleryPage() {
       onToggleCover: handleToggleCover,
     };
     switch (layout) {
-      case 'masonry':    return <MasonryLayout    {...commonProps} />;
-      case 'bento':      return <BentoLayout      {...commonProps} />;
-      case 'honeycomb':  return <HoneycombLayout  {...commonProps} />;
-      case 'wave':       return <WaveLayout       {...commonProps} />;
+      case 'masonry': return <MasonryLayout    {...commonProps} />;
+      case 'bento': return <BentoLayout      {...commonProps} />;
+      case 'honeycomb': return <HoneycombLayout  {...commonProps} />;
+      case 'wave': return <WaveLayout       {...commonProps} />;
       case 'minimalism': return <MinimalismLayout {...commonProps} />;
-      case 'album':      return <AlbumLayout      {...commonProps} />;
-      case 'justified':  return <JustifiedLayout  {...commonProps} />;
-      case 'editorial':  return <EditorialLayout  {...commonProps} />;
-      default:           return <JustifiedLayout  {...commonProps} />;
+      case 'album': return <AlbumLayout      {...commonProps} />;
+      case 'justified': return <JustifiedLayout  {...commonProps} />;
+      case 'editorial': return <EditorialLayout  {...commonProps} />;
+      default: return <JustifiedLayout  {...commonProps} />;
     }
   }, [layout, filteredPhotos, handlePhotoClick, handleHidePhoto, handleDeletePhoto, panoramaPaths, handleTogglePanorama, coverPaths, handleToggleCover]);
+
+  const isDateSort = sortOption === 'date-desc' || sortOption === 'date-asc';
+  const timelineSections = useMemo(
+    () => (isDateSort ? groupPhotosByMonth(filteredPhotos) : []),
+    [isDateSort, filteredPhotos],
+  );
+  // Folders already separate single-event shoots, so timeline grouping and the
+  // right-edge scrubber only activate when a folder spans 2+ months.
+  const useTimeline = isDateSort && timelineSections.length >= 2;
+
+  const renderLayout = useMemo(
+    () =>
+      useTimeline ? (
+        <TimelineView sections={timelineSections} renderSectionPhotos={renderLayoutFor} />
+      ) : (
+        renderLayoutFor(filteredPhotos)
+      ),
+    [useTimeline, timelineSections, renderLayoutFor, filteredPhotos],
+  );
 
   const isAtRoot = currentPath === '';
 
@@ -1042,13 +1066,13 @@ export default function GalleryPage() {
               {isFoldersLoading ? (
                 <div className="flex items-center gap-2 text-[var(--obs-muted)] py-4 font-mono text-sm">
                   <Loader2 className="h-4 w-4 animate-spin text-[var(--amber)]" />
-                  <span>Loading folders...</span>
+                  <span>Загрузка папок…</span>
                 </div>
               ) : (
                 <>
                   {isAtRoot && photos.length === 0 ? null : (
                     <p className="text-xs font-mono uppercase tracking-[0.18em] text-[var(--obs-muted)] mb-3">
-                      Folders
+                      Папки
                     </p>
                   )}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
@@ -1061,9 +1085,8 @@ export default function GalleryPage() {
                           key={folder.path}
                           type="button"
                           onClick={() => navigateInto(folder)}
-                          className={`group flex flex-col items-center gap-2 p-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--bg-elev)]/80 hover:border-[var(--amber-border)] hover:shadow-[var(--shadow-card)] transition-all text-left ${
-                            preferReducedMotion ? '' : 'hover:scale-[1.03] active:scale-[0.97]'
-                          }`}
+                          className={`group flex flex-col items-center gap-2 p-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--bg-elev)]/80 hover:border-[var(--amber-border)] hover:shadow-[var(--shadow-card)] transition-all text-left ${preferReducedMotion ? '' : 'hover:scale-[1.03] active:scale-[0.97]'
+                            }`}
                         >
                           {previews.length === 0 ? (
                             <Folder className="h-10 w-10 text-amber-400 group-hover:text-amber-500 transition-colors my-2" />
@@ -1130,7 +1153,7 @@ export default function GalleryPage() {
             <div className="flex flex-col items-center justify-center min-h-[30vh]">
               <div className="flex flex-col items-center gap-3">
                 <Loader2 className="h-10 w-10 text-[var(--amber)] animate-spin" />
-                <p className="text-[var(--obs-muted)] font-mono text-sm">Loading photos...</p>
+                <p className="text-[var(--obs-muted)] font-mono text-sm">Загрузка фото…</p>
               </div>
             </div>
           )}
@@ -1144,10 +1167,10 @@ export default function GalleryPage() {
                       <XCircle className="h-5 w-5 text-red-500" />
                     </div>
                     <div className="flex-1">
-                      <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1">Error</h3>
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1">Ошибка</h3>
                       <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">{error}</p>
                       <Button size="sm" onClick={handleRefresh}>
-                        <RefreshCw className="h-3 w-3 mr-1" />Retry
+                        <RefreshCw className="h-3 w-3 mr-1" />Повторить
                       </Button>
                     </div>
                   </div>
@@ -1161,8 +1184,8 @@ export default function GalleryPage() {
               <Card className="max-w-sm w-full bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
                 <CardContent className="pt-6 text-center">
                   <ImageOff className="h-12 w-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-                  <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1">Empty Folder</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">No photos or subfolders found here.</p>
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1">Папка пуста</h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">Здесь нет фотографий и подпапок.</p>
                 </CardContent>
               </Card>
             </div>
@@ -1214,9 +1237,8 @@ export default function GalleryPage() {
           <button
             type="button"
             onClick={scrollToTop}
-            className={`fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full border border-[var(--amber-border)] bg-[var(--amber-tint)] text-[var(--amber)] shadow-lg backdrop-blur-sm hover:bg-[rgba(230,168,90,0.2)] transition-colors flex items-center justify-center ${
-              preferReducedMotion ? '' : 'gallery-layout-enter'
-            }`}
+            className={`fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full border border-[var(--amber-border)] bg-[var(--amber-tint)] text-[var(--amber)] shadow-lg backdrop-blur-sm hover:bg-[rgba(230,168,90,0.2)] transition-colors flex items-center justify-center ${preferReducedMotion ? '' : 'gallery-layout-enter'
+              }`}
             aria-label="Прокрутить вверх"
           >
             <ChevronUp className="h-5 w-5" />

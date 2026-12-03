@@ -18,6 +18,7 @@ import {
   Pause,
   Maximize2,
   Minimize2,
+  Info,
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
@@ -213,10 +214,13 @@ function LightboxContent({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [immersive, setImmersive] = useState(false);
+  const [idleHidden, setIdleHidden] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const [slideshow, setSlideshow] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const idleTimerRef = useRef<number | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const thumbStripRef = useRef<HTMLDivElement>(null);
@@ -236,7 +240,29 @@ function LightboxContent({
   const fullImageUrl = currentPhoto
     ? buildImageUrl(currentPhoto.path, 'full', currentPhoto.lastModified)
     : '';
+  const ambientThumbUrl = currentPhoto
+    ? buildImageUrl(currentPhoto.path, 'thumbnail', currentPhoto.lastModified)
+    : '';
   const isCover = currentPhoto ? (coverPaths ?? []).includes(currentPhoto.path) : false;
+
+  const resetIdleTimer = useCallback(() => {
+    setIdleHidden(false);
+    if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = window.setTimeout(() => {
+      setIdleHidden(true);
+    }, 2800);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = window.setTimeout(() => {
+      setIdleHidden(true);
+    }, 2800);
+    return () => {
+      if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+    };
+  }, [isOpen, index]);
 
   // Transient failures retry themselves, and the «Повторить» button now really
   // re-requests: the hook rewrites the URL, because setting the same `src` back
@@ -375,6 +401,10 @@ function LightboxContent({
         case 'F':
           toggleFullscreen();
           break;
+        case 'i':
+        case 'I':
+          setShowInfo((v) => !v);
+          break;
       }
     },
     [isOpen, onClose, handlePrev, handleNext, goToIndex, photos.length, resetZoom, toggleFullscreen],
@@ -401,9 +431,25 @@ function LightboxContent({
   if (!currentPhoto) return null;
 
   const metaLine = formatSyntheticMeta(currentPhoto);
+  const formattedDate = currentPhoto.lastModified
+    ? new Intl.DateTimeFormat('ru-RU', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(currentPhoto.lastModified))
+    : 'Неизвестно';
+  const formattedSize =
+    currentPhoto.size && currentPhoto.size > 0
+      ? currentPhoto.size >= 1024 * 1024
+        ? `${(currentPhoto.size / (1024 * 1024)).toFixed(1)} МБ`
+        : `${Math.round(currentPhoto.size / 1024)} КБ`
+      : null;
 
-  const chromeFadeClass = `transition-opacity duration-200 ${
-    immersive ? 'opacity-0 pointer-events-none' : 'opacity-100'
+  const chromeHidden = immersive || (idleHidden && !showInfo);
+  const chromeFadeClass = `transition-opacity duration-300 ${
+    chromeHidden ? 'opacity-0 pointer-events-none' : 'opacity-100'
   }`;
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
@@ -462,51 +508,68 @@ function LightboxContent({
     <DialogContent
       ref={containerRef}
       overlayClassName="gallery-lightbox-overlay"
-      className="gallery-lightbox-content border-none bg-transparent p-0 shadow-none"
+      className="gallery-lightbox-content relative overflow-hidden border-none bg-[#070709]/95 p-0 shadow-none"
       style={{
         display: 'flex',
         flexDirection: 'column',
-        width: '95vw',
-        height: '95dvh',
-        maxWidth: '95vw',
-        maxHeight: '95dvh',
+        width: '100vw',
+        height: '100dvh',
+        maxWidth: '100vw',
+        maxHeight: '100dvh',
       }}
       showCloseButton={false}
+      onMouseMove={resetIdleTimer}
     >
+      {/* Ambient blurred backdrop matching the current frame */}
+      {ambientThumbUrl && (
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+          <img
+            key={ambientThumbUrl}
+            src={ambientThumbUrl}
+            alt=""
+            className="h-full w-full scale-110 object-cover opacity-30 blur-3xl saturate-125 transition-opacity duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/45 to-black/80" />
+        </div>
+      )}
+
       <DialogTitle className="sr-only">Просмотр фото — {currentPhoto.name}</DialogTitle>
 
-      <div className={`flex shrink-0 items-center justify-between border-b border-white/10 bg-black/40 px-3 py-2 backdrop-blur-sm ${chromeFadeClass}`}>
-        <div className="mr-2 min-w-0 flex-1 text-white">
+      <div className={`flex shrink-0 items-center justify-between border-b border-white/10 bg-black/45 px-4 py-2.5 backdrop-blur-md ${chromeFadeClass}`}>
+        <div className="mr-3 min-w-0 flex-1 text-white">
           <p className="truncate text-sm font-medium">{currentPhoto.name}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleZoomOut}
-            className="h-9 w-9 text-white hover:bg-white/15"
-            aria-label="Уменьшить"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </Button>
-          <button
-            type="button"
-            onClick={resetZoom}
-            className="min-w-[2.75rem] rounded px-1 py-1 text-center font-mono text-xs tabular-nums text-white/80 hover:bg-white/10 hover:text-white"
-            aria-label={`Масштаб ${Math.round(zoom * 100)}% — сбросить`}
-            title="Сбросить масштаб (0)"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleZoomIn}
-            className="h-9 w-9 text-white hover:bg-white/15"
-            aria-label="Увеличить"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </Button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Zoom pill */}
+          <div className="hidden sm:flex items-center rounded-full border border-white/10 bg-white/5 px-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleZoomOut}
+              className="h-8 w-8 text-white hover:bg-white/15"
+              aria-label="Уменьшить"
+            >
+              <ZoomOut className="h-4 w-4" />
+            </Button>
+            <button
+              type="button"
+              onClick={resetZoom}
+              className="min-w-[2.75rem] rounded px-1 py-1 text-center font-mono text-xs tabular-nums text-white/80 hover:bg-white/10 hover:text-white"
+              aria-label={`Масштаб ${Math.round(zoom * 100)}% — сбросить`}
+              title="Сбросить масштаб (0)"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleZoomIn}
+              className="h-8 w-8 text-white hover:bg-white/15"
+              aria-label="Увеличить"
+            >
+              <ZoomIn className="h-4 w-4" />
+            </Button>
+          </div>
           {photos.length > 1 && (
             <Button
               variant="ghost"
@@ -523,6 +586,21 @@ function LightboxContent({
               {slideshow ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </Button>
           )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowInfo((v) => !v)}
+            className={
+              showInfo
+                ? 'h-9 w-9 bg-white/15 text-[var(--amber)] hover:bg-white/20'
+                : 'h-9 w-9 text-white hover:bg-white/15'
+            }
+            aria-label="Информация о фото"
+            aria-pressed={showInfo}
+            title="Информация (I)"
+          >
+            <Info className="h-4 w-4" />
+          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -588,7 +666,7 @@ function LightboxContent({
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="h-9 w-9 font-mono text-white/50 hover:bg-white/10 hover:text-white"
+            className="h-9 w-9 font-mono text-white/60 hover:bg-white/10 hover:text-white"
             aria-label="Закрыть"
           >
             <X className="h-5 w-5" />
@@ -672,6 +750,59 @@ function LightboxContent({
         />
         {trailerUrl && !isLoading && !hasError && (
           <LightboxTrailer key={trailerUrl} src={trailerUrl} zoom={zoom} />
+        )}
+
+        {/* Slide-over info drawer */}
+        {showInfo && (
+          <aside
+            aria-label="Сведения о файле"
+            className="absolute right-0 top-0 bottom-0 z-20 flex w-[min(92vw,320px)] flex-col gap-4 overflow-y-auto border-l border-white/10 bg-black/80 p-5 text-white backdrop-blur-xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="font-mono text-xs uppercase tracking-[0.16em] text-[var(--amber)]">
+                Информация
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowInfo(false)}
+                className="rounded p-1 text-white/60 hover:bg-white/10 hover:text-white"
+                aria-label="Закрыть панель информации"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <dl className="space-y-3 text-xs">
+              <div>
+                <dt className="font-mono uppercase tracking-[0.12em] text-white/50">Файл</dt>
+                <dd className="mt-0.5 break-all text-white/95">{currentPhoto.name}</dd>
+              </div>
+              <div>
+                <dt className="font-mono uppercase tracking-[0.12em] text-white/50">Дата</dt>
+                <dd className="mt-0.5 text-white/90">{formattedDate}</dd>
+              </div>
+              {formattedSize && (
+                <div>
+                  <dt className="font-mono uppercase tracking-[0.12em] text-white/50">Размер</dt>
+                  <dd className="mt-0.5 font-mono text-white/90">{formattedSize}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="font-mono uppercase tracking-[0.12em] text-white/50">Тип</dt>
+                <dd className="mt-0.5 text-white/90">
+                  {trailerUrl ? 'Фото + видео' : 'Фотография'}
+                  {isCover ? ' · Обложка папки' : ''}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono uppercase tracking-[0.12em] text-white/50">Путь</dt>
+                <dd className="mt-0.5 break-all font-mono text-[11px] text-white/70">{currentPhoto.path}</dd>
+              </div>
+            </dl>
+            <div className="mt-auto border-t border-white/10 pt-3 font-mono text-[11px] leading-relaxed text-white/50">
+              <p>← / → — листать · Пробел — слайдшоу</p>
+              <p>F — весь экран · I — инфо · 0 — сброс зума</p>
+            </div>
+          </aside>
         )}
       </div>
 

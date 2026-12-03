@@ -91,13 +91,13 @@ const LAYOUT_CHIPS: {
 function sortLabel(opt: SortOption): { line: string; arrow: string } {
   switch (opt) {
     case 'name-asc':
-      return { line: 'NAME', arrow: '↑' };
+      return { line: 'ИМЯ', arrow: '↑' };
     case 'name-desc':
-      return { line: 'NAME', arrow: '↓' };
+      return { line: 'ИМЯ', arrow: '↓' };
     case 'date-asc':
-      return { line: 'DATE', arrow: '↑' };
+      return { line: 'ДАТА', arrow: '↑' };
     case 'date-desc':
-      return { line: 'DATE', arrow: '↓' };
+      return { line: 'ДАТА', arrow: '↓' };
   }
 }
 
@@ -392,7 +392,7 @@ export function GalleryChrome({
             className="flex shrink-0 items-center font-mono text-xs leading-none tracking-[0.12em] text-[var(--pass-label-color)]"
             aria-hidden
           >
-            PASS
+            ПАРОЛЬ
           </span>
           <input
             type="password"
@@ -733,7 +733,7 @@ export function GalleryFooter(): ReactNode {
             className="hover:text-[var(--amber)] transition-colors leading-[1.7]"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           >
-            ↑ TOP
+            ↑ НАВЕРХ
           </button>
         </p>
       </div>

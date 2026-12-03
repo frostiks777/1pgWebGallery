@@ -53,40 +53,40 @@ test.describe('per-folder independent sorting', () => {
 
     // Root defaults to DATE ↓ (date-desc), so Beta (newer) appears before Alpha.
     const sortBtn = () => page.locator('button[aria-label^="Сортировка:"]').first();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: DATE ↓');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ДАТА ↓');
 
     // Change root sort to NAME ↑
     await sortBtn().click();
     await page.getByRole('menuitemradio', { name: /Имя \(А→Я\)|По имени \(А|name/i }).or(
       page.locator('[role="menuitemradio"]').first(),
     ).first().click();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: NAME ↑');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ИМЯ ↑');
 
     // Navigate into child folder "Alpha": must default to DATE ↓, not inherit root's NAME ↑
     await page.getByRole('button', { name: 'Alpha' }).click();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: DATE ↓');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ДАТА ↓');
 
     // Change Alpha's sort to DATE ↑ (3rd radio item: name-asc, name-desc, date-asc, date-desc)
     await sortBtn().click();
     await page.locator('[role="menuitemradio"]').nth(2).click();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: DATE ↑');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ДАТА ↑');
 
     // Navigate back to root via Home breadcrumb: root still has NAME ↑
     await page.getByRole('button', { name: 'Home' }).click();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: NAME ↑');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ИМЯ ↑');
 
     // Navigate into sibling folder "Beta": must still default to DATE ↓
     await page.getByRole('button', { name: 'Beta' }).click();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: DATE ↓');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ДАТА ↓');
 
     // Back to root and reload: root sort persists via localStorage
     await page.getByRole('button', { name: 'Home' }).click();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: NAME ↑');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ИМЯ ↑');
     await page.reload();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: NAME ↑');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ИМЯ ↑');
 
     // Enter Alpha after reload: Alpha's DATE ↑ also persisted
     await page.getByRole('button', { name: 'Alpha' }).click();
-    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: DATE ↑');
+    await expect(sortBtn()).toHaveAttribute('aria-label', 'Сортировка: ДАТА ↑');
   });
 });
