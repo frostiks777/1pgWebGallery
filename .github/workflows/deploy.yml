@@ -91,6 +91,51 @@ jobs:
           test -d release/public/demo-photos
           test ! -e release/public/public
 
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('bun.lock') }}
+
+      - name: Smoke-test standalone release bundle
+        # Catches production-only client crashes (SWC/Turbopack miscompilation,
+        # broken minification, missing static chunks) before rsyncing to VPS.
+        # Local e2e runs against `next dev` and cannot see these.
+        run: |
+          set -euo pipefail
+          bunx playwright install chromium
+          PORT=3199 HOSTNAME=127.0.0.1 node release/server.js >/tmp/release-smoke.log 2>&1 &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:3199/api/health >/dev/null && break
+            sleep 0.5
+          done
+          node -e '
+            const { chromium } = require("playwright");
+            (async () => {
+              const browser = await chromium.launch();
+              const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+              const failures = [];
+              page.on("pageerror", err => failures.push("PAGEERROR: " + err.message));
+              page.on("console", msg => {
+                if (msg.type() === "error") failures.push("CONSOLE: " + msg.text());
+              });
+              page.on("response", res => {
+                if (res.status() >= 400) failures.push("HTTP " + res.status() + ": " + res.url());
+              });
+              await page.goto("http://127.0.0.1:3199/", { waitUntil: "networkidle", timeout: 25000 });
+              await page.waitForSelector(".obs-photo-card", { timeout: 15000 });
+              const cards = await page.locator(".obs-photo-card").count();
+              await browser.close();
+              console.log("Smoke OK: cards=" + cards + ", failures=" + failures.length);
+              if (cards === 0 || failures.length > 0) {
+                console.error(failures.join("\n"));
+                process.exit(1);
+              }
+            })();
+          ' || (cat /tmp/release-smoke.log; exit 1)
+
       - name: Add deploy SSH key
         uses: webfactory/ssh-agent@v0.9.0
         with:

@@ -65,7 +65,11 @@ Ordered gate: **lint → typecheck → build → e2e**, details in `.agents/shar
 - `bun run build` — **no outbound network needed since A0.4**: fonts are bundled in
   `src/app/fonts/` and loaded by `next/font/local`, so the old Google Fonts fetch (and its
   build-time HTTPS requirement) is gone. If the build fails in a sandbox, it is a code or
-  environment defect, not a missing font download. "Dynamic filesystem access causes tracing of the whole project" warnings do **not** occur on the version CI and prod build from (Next 16.1.3, per `bun.lock`) — the "11 baseline warnings" these docs used to list were an artifact of `npm` resolving a different Next (#36). On a newer Next inside the `^16.1.1` range they do appear; then annotate the `fs.*Sync` call with `/*turbopackIgnore: true*/` **on its argument** rather than letting tracing balloon the bundle. Note the flip side: an annotated path stops being swept into the bundle for free, so anything the app must ship at runtime (e.g. `public/logo.svg`) has to be named in `outputFileTracingIncludes` in `next.config.ts`.
+  environment defect, not a missing font download. Do **not** add `"browserslist"` (especially
+  dynamic queries like `last 2 Safari versions`) to `package.json`: Next.js 16.1.3 already defaults
+  to `MODERN_BROWSERSLIST_TARGET` (`chrome 111`, `edge 111`, `firefox 111`, `safari 16.4`), while
+  `last 2 Safari versions` resolves to `safari 26.x`, which makes Turbopack/SWC fall back to ES5
+  and miscompile `??` into an undeclared `_ref` (`a933d36`). "Dynamic filesystem access causes tracing of the whole project" warnings do **not** occur on the version CI and prod build from (Next 16.1.3, per `bun.lock`) — the "11 baseline warnings" these docs used to list were an artifact of `npm` resolving a different Next (#36). On a newer Next inside the `^16.1.1` range they do appear; then annotate the `fs.*Sync` call with `/*turbopackIgnore: true*/` **on its argument** rather than letting tracing balloon the bundle. Note the flip side: an annotated path stops being swept into the bundle for free, so anything the app must ship at runtime (e.g. `public/logo.svg`) has to be named in `outputFileTracingIncludes` in `next.config.ts`.
 - `bun run test:e2e` — **работает локально**: канонический baseline — **72 passed, ~1.4 мин**
   (2026-12-02, 21 спека в `tests/e2e/`); единственный источник числа — `.agents/shared/checks.md`
   (шаг 4). Playwright: `retries: 2`, `baseURL: http://localhost:3100`. Прежний провал «таймаут
