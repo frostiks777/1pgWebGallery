@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.14.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.13.0...v1.14.0) (2026-12-03)
+
+
+### Features
+
+* **ui:** add timeline scrubber, cinematic lightbox, and Russian UI labels ([729bfff](https://github.com/frostiks777/1pgWebGallery/commit/729bfff232ba8e53d84785277d41651f598e829b))
+
+
+### Bug Fixes
+
+* **ui:** fix mobile lightbox positioning, touch auto-hide, and toolbar overflow ([1133ddd](https://github.com/frostiks777/1pgWebGallery/commit/1133dddbd232c667195eba9faccdef1adebf9b87))
+
+
+### Performance Improvements
+
+* **gallery:** stabilize JustifiedLayout row heights and add browserslist ([#283](https://github.com/frostiks777/1pgWebGallery/issues/283)) ([eea7317](https://github.com/frostiks777/1pgWebGallery/commit/eea7317f5b9e81b05d5ce9fcfcadad51d2825bc1))
+
 ## [1.13.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.12.0...v1.13.0) (2026-12-02)
 
 
