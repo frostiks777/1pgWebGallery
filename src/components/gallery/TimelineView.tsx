@@ -125,7 +125,7 @@ export function TimelineView({ sections, renderSectionPhotos }: TimelineViewProp
             className="scroll-mt-24"
             aria-label={section.label}
           >
-            <div className="sticky top-0 z-20 -mx-2 mb-3 flex items-center gap-3 bg-[var(--bg)]/88 px-2 py-2 backdrop-blur-md">
+            <div className="sticky top-0 z-20 mb-3 flex items-center gap-3 bg-[var(--bg)]/88 py-2 backdrop-blur-md">
               <h3
                 className="text-lg sm:text-xl tracking-tight text-[var(--fg)] leading-none"
                 style={{ fontFamily: 'var(--serif)' }}

@@ -245,16 +245,24 @@ function LightboxContent({
     : '';
   const isCover = currentPhoto ? (coverPaths ?? []).includes(currentPhoto.path) : false;
 
+  const isFinePointer = useCallback(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+    [],
+  );
+
   const resetIdleTimer = useCallback(() => {
     setIdleHidden(false);
+    if (!isFinePointer()) return;
     if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
     idleTimerRef.current = window.setTimeout(() => {
       setIdleHidden(true);
     }, 2800);
-  }, []);
+  }, [isFinePointer]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isFinePointer()) return;
     if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
     idleTimerRef.current = window.setTimeout(() => {
       setIdleHidden(true);
@@ -262,7 +270,7 @@ function LightboxContent({
     return () => {
       if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
     };
-  }, [isOpen, index]);
+  }, [isOpen, index, isFinePointer]);
 
   // Transient failures retry themselves, and the «Повторить» button now really
   // re-requests: the hook rewrites the URL, because setting the same `src` back
@@ -508,7 +516,7 @@ function LightboxContent({
     <DialogContent
       ref={containerRef}
       overlayClassName="gallery-lightbox-overlay"
-      className="gallery-lightbox-content relative overflow-hidden border-none bg-[#070709]/95 p-0 shadow-none"
+      className="gallery-lightbox-content fixed inset-0 top-0 left-0 translate-x-0 translate-y-0 overflow-hidden rounded-none border-none bg-[#070709]/95 p-0 shadow-none"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -535,11 +543,11 @@ function LightboxContent({
 
       <DialogTitle className="sr-only">Просмотр фото — {currentPhoto.name}</DialogTitle>
 
-      <div className={`flex shrink-0 items-center justify-between border-b border-white/10 bg-black/45 px-4 py-2.5 backdrop-blur-md ${chromeFadeClass}`}>
-        <div className="mr-3 min-w-0 flex-1 text-white">
+      <div className={`flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-black/45 px-2.5 py-2 backdrop-blur-md sm:px-4 sm:py-2.5 ${chromeFadeClass}`}>
+        <div className="mr-1 min-w-0 flex-1 text-white max-sm:hidden">
           <p className="truncate text-sm font-medium">{currentPhoto.name}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto sm:gap-1.5">
           {/* Zoom pill */}
           <div className="hidden sm:flex items-center rounded-full border border-white/10 bg-white/5 px-1">
             <Button
