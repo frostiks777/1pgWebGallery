@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.17.0...v1.18.0) (2026-12-04)
+
+
+### Features
+
+* **auth:** merge Passkeys / WebAuthn into main ([#289](https://github.com/frostiks777/1pgWebGallery/issues/289) — PR 3/4) ([d2abd1b](https://github.com/frostiks777/1pgWebGallery/commit/d2abd1bd246ab32b2dbe13cf88e7da77ab6d41ca))
+
 ## [1.17.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.16.0...v1.17.0) (2026-12-04)
 
 
