@@ -19,6 +19,11 @@ function getClientInfo(req: NextRequest): { ip: string; ua: string } {
   return { ip, ua };
 }
 
+function isSecureRequest(req: NextRequest): boolean {
+  const proto = req.headers.get('x-forwarded-proto');
+  return proto === 'https' || req.url.startsWith('https');
+}
+
 export async function GET(req: NextRequest) {
   if (!isAuthRequired()) {
     return NextResponse.json({ authenticated: true, required: false, totpEnabled: false, passkeyCount: 0 });
@@ -65,9 +70,7 @@ export async function POST(req: NextRequest) {
   }
 
   console.info(`[AUTH SUCCESS] IP: ${ip} | UA: ${ua} | ${timestamp}`);
-  const proto = req.headers.get('x-forwarded-proto');
-  const isSecure = proto === 'https' || req.url.startsWith('https');
-  const cookie = buildAuthCookie(isSecure);
+  const cookie = buildAuthCookie(isSecureRequest(req));
   const res = NextResponse.json({ success: true });
   res.cookies.set(cookie.name, cookie.value, cookie.options as Parameters<typeof res.cookies.set>[2]);
   return res;
@@ -77,9 +80,7 @@ export async function DELETE(req: NextRequest) {
   const { ip, ua } = getClientInfo(req);
   const timestamp = new Date().toISOString();
   console.info(`[AUTH LOGOUT] IP: ${ip} | UA: ${ua} | ${timestamp}`);
-  const proto = req.headers.get('x-forwarded-proto');
-  const isSecure = proto === 'https' || req.url.startsWith('https');
-  const cookie = buildLogoutCookie(isSecure);
+  const cookie = buildLogoutCookie(isSecureRequest(req));
   const res = NextResponse.json({ success: true });
   res.cookies.set(cookie.name, cookie.value, cookie.options as Parameters<typeof res.cookies.set>[2]);
   return res;
