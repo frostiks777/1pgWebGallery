@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.16.0...v1.17.0) (2026-12-04)
+
+
+### Features
+
+* **auth:** TOTP 2FA (RFC 6238) and Security modal ([#289](https://github.com/frostiks777/1pgWebGallery/issues/289) — PR 2/4) ([ef232a3](https://github.com/frostiks777/1pgWebGallery/commit/ef232a37e049e0ea4d5eb87645f50abf8fadd048))
+
 ## [1.16.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.15.1...v1.16.0) (2026-12-04)
 
 
