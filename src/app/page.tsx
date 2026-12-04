@@ -347,8 +347,11 @@ export default function GalleryPage() {
   // password gate is known fired a 401 PATCH for anonymous visitors (#199).
   const [authResolved, setAuthResolved] = useState(false);
   const [authPassword, setAuthPassword] = useState('');
+  const [authTotpEnabled, setAuthTotpEnabled] = useState(false);
+  const [authTotpCode, setAuthTotpCode] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState(false);
+  const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
   const skipBeforeUnload = useRef(false);
 
   // Dark / light theme — same external-store treatment as the layout. With no
@@ -397,9 +400,10 @@ export default function GalleryPage() {
   useEffect(() => {
     fetch('/api/auth')
       .then((r) => r.json())
-      .then((data: { authenticated: boolean; required: boolean }) => {
+      .then((data: { authenticated: boolean; required: boolean; totpEnabled?: boolean }) => {
         setAuthRequired(data.required);
         setIsAuthenticated(data.authenticated);
+        setAuthTotpEnabled(Boolean(data.totpEnabled));
         setAuthResolved(true);
       })
       // On failure `authResolved` stays false on purpose: guessing "no gate"
@@ -690,27 +694,38 @@ export default function GalleryPage() {
     e.preventDefault();
     setAuthLoading(true);
     setAuthError(false);
+    setAuthErrorMessage(null);
     try {
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: authPassword }),
+        body: JSON.stringify({
+          password: authPassword,
+          totpCode: authTotpEnabled ? authTotpCode : undefined,
+        }),
       });
       if (res.ok) {
         skipBeforeUnload.current = true;
         window.location.reload();
         return;
       } else {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        const msg =
+          errData.error && errData.error !== 'Invalid password'
+            ? errData.error
+            : 'Неверный пароль';
+        setAuthErrorMessage(msg);
         setAuthError(true);
-        setTimeout(() => setAuthError(false), 2000);
+        setTimeout(() => setAuthError(false), 3000);
       }
     } catch {
+      setAuthErrorMessage('Ошибка сети');
       setAuthError(true);
-      setTimeout(() => setAuthError(false), 2000);
+      setTimeout(() => setAuthError(false), 3000);
     } finally {
       setAuthLoading(false);
     }
-  }, [authPassword]);
+  }, [authPassword, authTotpEnabled, authTotpCode]);
 
   const handleLogout = useCallback(async () => {
     try {
@@ -1026,9 +1041,13 @@ export default function GalleryPage() {
       <AuthGate
         password={authPassword}
         onPasswordChange={setAuthPassword}
+        totpEnabled={authTotpEnabled}
+        totpCode={authTotpCode}
+        onTotpCodeChange={setAuthTotpCode}
         onSubmit={handleAuthSubmit}
         loading={authLoading}
         error={authError}
+        errorMessage={authErrorMessage}
         theme={theme}
         onToggleTheme={toggleTheme}
       />

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, LogOut, ChevronDown, Search, X } from 'lucide-react';
+import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, LogOut, Shield, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CollageLayout } from './types';
 
@@ -10,6 +10,11 @@ import type { CollageLayout } from './types';
 // the initial chunk even though the mobile drawer starts closed.
 const MobileMenuSheet = dynamic(
   () => import('./MobileMenuSheet').then((m) => m.MobileMenuSheet),
+  { ssr: false },
+);
+// #289: keep 2FA/Passkey setup dialog out of the initial `/` bundle.
+const SecurityModal = dynamic(
+  () => import('./SecurityModal').then((m) => m.SecurityModal),
   { ssr: false },
 );
 import {
@@ -438,6 +443,21 @@ export function GalleryChrome({
       </form>
     ) : null;
 
+  const [securityOpen, setSecurityOpen] = useState(false);
+
+  const securityButton =
+    authRequired && isAuthenticated ? (
+      <button
+        type="button"
+        onClick={() => setSecurityOpen(true)}
+        className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
+        aria-label="Безопасность"
+        title="Безопасность"
+      >
+        <Shield className="h-4 w-4" strokeWidth={1.75} />
+      </button>
+    ) : null;
+
   const logoutButton =
     authRequired && isAuthenticated && onLogout ? (
       <button
@@ -462,6 +482,7 @@ export function GalleryChrome({
         onConfirmDelete={onConfirmDelete}
       />
       <ToolbarSortGenRefreshTheme {...sortGenProps} />
+      {securityButton}
       {logoutButton}
     </div>
   );
@@ -487,6 +508,7 @@ export function GalleryChrome({
           primaryControls={
             <>
               <ToolbarSortGenRefreshTheme {...sortGenProps} />
+              {securityButton}
               {logoutButton}
             </>
           }
@@ -640,6 +662,7 @@ export function GalleryChrome({
           })}
         </div>
       </div>
+      {securityOpen && <SecurityModal open={securityOpen} onClose={() => setSecurityOpen(false)} />}
     </header>
   );
 }
