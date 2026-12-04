@@ -805,6 +805,95 @@ sudo journalctl -u photo-gallery --since "1h"    # За последний ча�
 
 ---
 
+## 11. Защита периметра авторизации (Nginx rate-limit + Fail2Ban, #289)
+
+Встроенный rate-limiter в `src/proxy.ts` (`API_AUTH_RATE_LIMIT`, по умолчанию 10/мин на IP)
+отсекает перебор на уровне Node.js, но при флуде запросы всё равно доходят до приложения.
+Два лёгких слоя на VPS (практически 0 МБ RAM) режут перебор раньше:
+
+### 11.1. Nginx `limit_req` для `/api/auth`
+
+В контексте `http` (в `/etc/nginx/nginx.conf` или вверху конфига сайта):
+
+```nginx
+limit_req_zone $binary_remote_addr zone=gallery_auth:5m rate=5r/m;
+```
+
+В блоке `server` (перед общим `location /api/`):
+
+```nginx
+location /api/auth {
+    limit_req zone=gallery_auth burst=5 nodelay;
+    limit_req_status 429;
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Проверка и применение:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### 11.2. Fail2Ban по журналу `systemd` (`photo-gallery`)
+
+Все неудачные попытки входа (пароль, TOTP, Passkey) пишутся в `journald` строкой вида:
+`[AUTH FAILURE] IP: <ip> | UA: ...`
+
+1. Установить `fail2ban`:
+```bash
+sudo apt install -y fail2ban
+```
+
+2. Создать фильтр `/etc/fail2ban/filter.d/photo-gallery-auth.conf`:
+```ini
+[Definition]
+failregex = ^.*\[AUTH FAILURE\] IP: <HOST>\s*\|.*$
+ignoreregex =
+```
+
+3. Создать jail `/etc/fail2ban/jail.d/photo-gallery.local`:
+```ini
+[photo-gallery-auth]
+enabled   = true
+backend   = systemd
+journalmatch = _SYSTEMD_UNIT=photo-gallery.service
+filter    = photo-gallery-auth
+port      = http,https
+maxretry  = 5
+findtime  = 10m
+bantime   = 1h
+bantime.increment = true
+bantime.maxtime   = 24h
+```
+
+4. Включить и проверить:
+```bash
+sudo systemctl enable --now fail2ban
+sudo fail2ban-client status photo-gallery-auth
+```
+
+### 11.3. Аварийный сброс 2FA / Passkeys по SSH
+
+Привязанные Passkey-ключи и TOTP-секрет хранятся в `CACHE_DIR/auth/credentials.json`
+(`/var/www/apps/photo-gallery/.data/auth/credentials.json`, права `0600`, вне `release/` —
+переживают деплой).
+
+Если потерян доступ и к устройству с Passkey, и к приложению 2FA:
+
+```bash
+sudo rm -f /var/www/apps/photo-gallery/.data/auth/credentials.json
+```
+
+После удаления файла (перезапуск сервиса не обязателен) снова работает вход по
+`WEBDAV_LOGON_PASSWORD` из `.env.local`, через который можно заново привязать Passkey и TOTP.
+
+---
+
 ## 🐛 Решение проблем
 
 ### Ошибка: script "build" was terminated by SIGKILL
