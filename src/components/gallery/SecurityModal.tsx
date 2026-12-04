@@ -101,8 +101,14 @@ export function SecurityModal({ open, onClose }: SecurityModalProps) {
       }
       setPasskeys((prev) => [...prev.filter((pk) => pk.id !== verifyData.passkey!.id), verifyData.passkey!]);
       setPasskeyName('');
-    } catch {
-      setError('Регистрация Passkey отменена или не поддерживается браузером');
+    } catch (err: unknown) {
+      const isAlreadyRegistered =
+        err && typeof err === 'object' && 'name' in err && (err as { name?: string }).name === 'InvalidStateError';
+      setError(
+        isAlreadyRegistered
+          ? 'Это устройство уже привязано к галерее'
+          : 'Регистрация Passkey отменена или не поддерживается браузером',
+      );
     } finally {
       setBusy(false);
     }
