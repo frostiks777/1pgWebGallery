@@ -29,10 +29,16 @@ test.describe('initial bundle split (#219)', () => {
     const combined = initialScripts.join('\n');
     expect(initialScripts.length).toBeGreaterThan(0);
 
-    // framer-motion runtime and dead toast provider are gone from initial load.
+    // framer-motion runtime, dead toast provider, and closed header Radix
+    // primitives (Sheet/Dialog, DropdownMenu, Tooltip) stay out of initial load (#219, #286).
+    // Assert on runtime symbols rather than package names, which can appear in dev comments.
     expect(combined.includes('ProjectionNode')).toBe(false);
     expect(combined.includes('@radix-ui/react-toast')).toBe(false);
     expect(combined.includes('toast-close')).toBe(false);
+    expect(combined.includes('DialogOverlay')).toBe(false);
+    expect(combined.includes('RemoveScroll')).toBe(false);
+    expect(combined.includes('DropdownMenuContent')).toBe(false);
+    expect(combined.includes('TooltipProvider')).toBe(false);
 
     // Lightbox and non-default layouts stay out of the initial Masonry payload.
     expect(combined.includes('gallery-lightbox-content')).toBe(false);

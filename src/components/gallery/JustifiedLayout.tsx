@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Photo } from './types';
 import { PhotoCard } from './PhotoCard';
 
@@ -16,8 +16,6 @@ interface JustifiedLayoutProps {
 }
 
 const GAP_PX = 8;
-const MIN_RATIO = 0.45;
-const MAX_RATIO = 3.2;
 
 function targetRowHeightForWidth(containerWidth: number): number {
   if (containerWidth < 640) return 170;
@@ -33,7 +31,6 @@ interface JustifiedRow {
 
 function packRows(
   photos: Photo[],
-  ratios: Record<string, number>,
   panoramaSet: Set<string>,
   containerWidth: number,
 ): JustifiedRow[] {
@@ -46,9 +43,9 @@ function packRows(
 
   const flush = (isLastRow: boolean) => {
     if (current.length === 0) return;
-    // #283: keep every row at a deterministic targetHeight so late-loading
-    // thumbnails never shift rows below (eliminates CLS 0.144). Individual
-    // tiles still scale proportionally inside their row via `flexGrow: ratio`.
+    // #283 / #286: keep every row at a deterministic targetHeight and fixed
+    // tile ratio so late-loading thumbnails never shift siblings horizontally
+    // or rows below vertically.
     const height = targetHeight;
 
     rows.push({
@@ -67,15 +64,14 @@ function packRows(
 
   for (let i = 0; i < photos.length; i++) {
     const photo = photos[i];
-    // Pack row membership using deterministic default ratios so images never
-    // jump between rows as thumbnails finish loading (#283).
-    const defaultRatio = panoramaSet.has(photo.path) ? 2.4 : 1.5;
-    const ratio = ratios[photo.path] ?? defaultRatio;
+    // Deterministic aspect ratio (panorama vs standard 3:2): mutating flexGrow
+    // on image load caused horizontal layout shifts in Chrome CLS (#286).
+    const ratio = panoramaSet.has(photo.path) ? 2.4 : 1.5;
 
     // If adding this item overshoots containerWidth, flush before it when the
     // current row is already closer to targetHeight than the overcrowded row.
     if (current.length > 0) {
-      const nextRatioSum = ratioSum + defaultRatio;
+      const nextRatioSum = ratioSum + ratio;
       const nextGap = GAP_PX * current.length;
       const nextProjectedWidth = nextRatioSum * targetHeight + nextGap;
       if (nextProjectedWidth > containerWidth) {
@@ -88,7 +84,7 @@ function packRows(
     }
 
     current.push({ photo, index: i, ratio });
-    ratioSum += defaultRatio;
+    ratioSum += ratio;
 
     const totalGap = GAP_PX * (current.length - 1);
     const projectedWidth = ratioSum * targetHeight + totalGap;
@@ -112,10 +108,11 @@ export function JustifiedLayout({
   onToggleCover,
 }: JustifiedLayoutProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [containerWidth, setContainerWidth] = useState<number>(() =>
-    typeof window === 'undefined' ? 1200 : Math.min(window.innerWidth - 32, 1440),
-  );
-  const [ratios, setRatios] = useState<Record<string, number>>({});
+  const [containerWidth, setContainerWidth] = useState<number>(() => {
+    if (typeof window === 'undefined') return 1200;
+    const horizontalPadding = window.innerWidth < 640 ? 24 : 40;
+    return Math.min(Math.max(1, window.innerWidth - horizontalPadding), 1440 - horizontalPadding);
+  });
 
   useEffect(() => {
     const el = containerRef.current;
@@ -137,20 +134,11 @@ export function JustifiedLayout({
     return () => observer.disconnect();
   }, []);
 
-  const handleDimensions = useCallback((path: string, width: number, height: number) => {
-    const raw = width / height;
-    const clamped = Math.max(MIN_RATIO, Math.min(MAX_RATIO, raw));
-    setRatios((prev) => {
-      if (prev[path] != null && Math.abs(prev[path] - clamped) < 0.01) return prev;
-      return { ...prev, [path]: clamped };
-    });
-  }, []);
-
   const panoramaSet = useMemo(() => new Set(panoramaPaths ?? []), [panoramaPaths]);
 
   const rows = useMemo(
-    () => packRows(photos, ratios, panoramaSet, containerWidth),
-    [photos, ratios, panoramaSet, containerWidth],
+    () => packRows(photos, panoramaSet, containerWidth),
+    [photos, panoramaSet, containerWidth],
   );
 
   return (
@@ -185,7 +173,6 @@ export function JustifiedLayout({
                 aspectRatio=""
                 className="h-full min-h-0"
                 thumbnailSize={500}
-                onNaturalDimensions={(w, h) => handleDimensions(photo.path, w, h)}
               />
             </div>
           ))}
