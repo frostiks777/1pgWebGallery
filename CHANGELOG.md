@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.17.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.16.0...v1.17.0) (2026-12-04)
+
+
+### Features
+
+* **auth:** TOTP 2FA (RFC 6238) and Security modal ([#289](https://github.com/frostiks777/1pgWebGallery/issues/289) — PR 2/4) ([ef232a3](https://github.com/frostiks777/1pgWebGallery/commit/ef232a37e049e0ea4d5eb87645f50abf8fadd048))
+
+## [1.16.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.15.1...v1.16.0) (2026-12-04)
+
+
+### Features
+
+* **auth:** enforce full-site session gate, login screen, and logout ([#289](https://github.com/frostiks777/1pgWebGallery/issues/289)) ([3a48a0d](https://github.com/frostiks777/1pgWebGallery/commit/3a48a0d0d69c7700b95cd763467a602f959024a5))
+* **auth:** full-site session gate, login screen, and logout ([#289](https://github.com/frostiks777/1pgWebGallery/issues/289) — PR 1/4) ([03217f1](https://github.com/frostiks777/1pgWebGallery/commit/03217f1b76c7ea5b48ef1f47b89c84708ebcbcfa))
+
 ## [1.15.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.15.0...v1.15.1) (2026-12-04)
 
 
