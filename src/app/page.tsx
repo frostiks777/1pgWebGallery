@@ -349,6 +349,7 @@ export default function GalleryPage() {
   const [authPassword, setAuthPassword] = useState('');
   const [authTotpEnabled, setAuthTotpEnabled] = useState(false);
   const [authTotpCode, setAuthTotpCode] = useState('');
+  const [authPasskeyCount, setAuthPasskeyCount] = useState(0);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState(false);
   const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
@@ -400,10 +401,11 @@ export default function GalleryPage() {
   useEffect(() => {
     fetch('/api/auth')
       .then((r) => r.json())
-      .then((data: { authenticated: boolean; required: boolean; totpEnabled?: boolean }) => {
+      .then((data: { authenticated: boolean; required: boolean; totpEnabled?: boolean; passkeyCount?: number }) => {
         setAuthRequired(data.required);
         setIsAuthenticated(data.authenticated);
         setAuthTotpEnabled(Boolean(data.totpEnabled));
+        setAuthPasskeyCount(typeof data.passkeyCount === 'number' ? data.passkeyCount : 0);
         setAuthResolved(true);
       })
       // On failure `authResolved` stays false on purpose: guessing "no gate"
@@ -1044,6 +1046,11 @@ export default function GalleryPage() {
         totpEnabled={authTotpEnabled}
         totpCode={authTotpCode}
         onTotpCodeChange={setAuthTotpCode}
+        passkeyCount={authPasskeyCount}
+        onPasskeySuccess={() => {
+          skipBeforeUnload.current = true;
+          window.location.reload();
+        }}
         onSubmit={handleAuthSubmit}
         loading={authLoading}
         error={authError}

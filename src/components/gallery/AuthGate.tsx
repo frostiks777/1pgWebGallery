@@ -1,7 +1,7 @@
 'use client';
 
-import type { FormEvent } from 'react';
-import { Loader2, LogIn } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { KeyRound, Loader2, LogIn } from 'lucide-react';
 import { IconAperture, IconMoon, IconSun } from './obsidian-icons';
 
 interface AuthGateProps {
@@ -10,6 +10,8 @@ interface AuthGateProps {
   totpEnabled?: boolean;
   totpCode?: string;
   onTotpCodeChange?: (value: string) => void;
+  passkeyCount?: number;
+  onPasskeySuccess?: () => void;
   onSubmit: (e: FormEvent) => void;
   loading: boolean;
   error: boolean;
@@ -24,6 +26,8 @@ export function AuthGate({
   totpEnabled = false,
   totpCode = '',
   onTotpCodeChange,
+  passkeyCount = 0,
+  onPasskeySuccess,
   onSubmit,
   loading,
   error,
@@ -31,6 +35,53 @@ export function AuthGate({
   theme,
   onToggleTheme,
 }: AuthGateProps) {
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [passkeyError, setPasskeyError] = useState<string | null>(null);
+
+  const handlePasskeyLogin = async () => {
+    setPasskeyLoading(true);
+    setPasskeyError(null);
+    try {
+      const optRes = await fetch('/api/auth/passkey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'login-options' }),
+      });
+      const optData = (await optRes.json()) as {
+        options?: Parameters<typeof import('@simplewebauthn/browser').startAuthentication>[0]['optionsJSON'];
+        challengeId?: string;
+        error?: string;
+      };
+      if (!optRes.ok || !optData.options || !optData.challengeId) {
+        setPasskeyError(optData.error ?? 'Не удалось начать вход по Passkey');
+        return;
+      }
+
+      const { startAuthentication } = await import('@simplewebauthn/browser');
+      const assertion = await startAuthentication({ optionsJSON: optData.options });
+
+      const verifyRes = await fetch('/api/auth/passkey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'login-verify',
+          challengeId: optData.challengeId,
+          response: assertion,
+        }),
+      });
+      if (verifyRes.ok) {
+        if (onPasskeySuccess) onPasskeySuccess();
+        else window.location.reload();
+        return;
+      }
+      const errData = (await verifyRes.json().catch(() => ({}))) as { error?: string };
+      setPasskeyError(errData.error ?? 'Не удалось войти по Passkey');
+    } catch {
+      setPasskeyError('Вход по Passkey отменён или недоступен');
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] text-[var(--fg)] px-4 py-10 relative">
       <button
@@ -57,6 +108,32 @@ export function AuthGate({
             </p>
           </div>
         </div>
+
+        {passkeyCount > 0 && (
+          <div className="mb-5 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={handlePasskeyLogin}
+              disabled={passkeyLoading || loading}
+              className="gallery-chip-active h-11 w-full rounded-[var(--r-md)] border font-mono text-xs font-semibold uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-50"
+            >
+              {passkeyLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="h-4 w-4" strokeWidth={1.75} />
+              )}
+              <span>Войти по Passkey</span>
+            </button>
+            {passkeyError && <p className="font-mono text-xs text-red-500">{passkeyError}</p>}
+            <div className="flex items-center gap-2 my-1">
+              <div className="h-px flex-1 bg-[var(--rule)]" />
+              <span className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--obs-muted)]">
+                или пароль
+              </span>
+              <div className="h-px flex-1 bg-[var(--rule)]" />
+            </div>
+          </div>
+        )}
 
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
