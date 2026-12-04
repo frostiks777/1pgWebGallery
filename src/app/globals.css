@@ -150,17 +150,20 @@ html[data-theme="light"] {
   --surface-0: rgba(255, 255, 255, 0.55);
   --surface-1: rgba(255, 255, 255, 0.85);
   --surface-border: rgba(20, 37, 35, 0.08);
-  --accent: #0f8f82;
-  --accent-dim: #0c6e64;
-  --accent-on: #eafbf8;
-  --accent-glow: rgba(15, 143, 130, 0.32);
-  --accent-tint: rgba(15, 143, 130, 0.1);
-  --accent-tint-soft: rgba(15, 143, 130, 0.06);
-  --accent-border: rgba(15, 143, 130, 0.4);
-  --accent-border-strong: rgba(15, 143, 130, 0.7);
-  --accent-badge-bg: rgba(15, 143, 130, 0.14);
+  /* #286: darkened from #0f8f82/#14b8a6 so text in --accent on --bg (#f0ede4,
+     4.93:1) and --accent-on on the active chip gradient (5.54:1..9.29:1) clear
+     WCAG AA 4.5:1 in light mode. */
+  --accent: #0b756b;
+  --accent-dim: #095e56;
+  --accent-on: #ffffff;
+  --accent-glow: rgba(11, 117, 107, 0.32);
+  --accent-tint: rgba(11, 117, 107, 0.1);
+  --accent-tint-soft: rgba(11, 117, 107, 0.06);
+  --accent-border: rgba(11, 117, 107, 0.4);
+  --accent-border-strong: rgba(11, 117, 107, 0.7);
+  --accent-badge-bg: rgba(11, 117, 107, 0.14);
   --cyan: #5fd3c4;
-  --accent-active-bg: linear-gradient(180deg, #14b8a6 0%, #0f766e 100%);
+  --accent-active-bg: linear-gradient(180deg, #0d7a70 0%, #095952 100%);
   --accent-active-shadow:
     0 0 0 1px rgba(15, 143, 130, 0.4),
     0 6px 20px rgba(15, 143, 130, 0.28),
