@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Loader2, Shield, ShieldCheck, X, Copy, Check } from 'lucide-react';
 
 interface SecurityModalProps {
@@ -131,7 +132,7 @@ export function SecurityModal({ open, onClose }: SecurityModalProps) {
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
       onClick={onClose}
@@ -254,6 +255,7 @@ export function SecurityModal({ open, onClose }: SecurityModalProps) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
