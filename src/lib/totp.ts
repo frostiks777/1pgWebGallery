@@ -62,6 +62,8 @@ export function generateTotpCode(secret: string, timeMs: number = Date.now()): s
   return String(binary % 10 ** TOTP_DIGITS).padStart(TOTP_DIGITS, '0');
 }
 
+// Default window = 1 (±30 s around the current step) tolerates minor clock
+// skew on mobile authenticators without widening the brute-force surface.
 export function verifyTotpCode(
   secret: string,
   rawCode: string,

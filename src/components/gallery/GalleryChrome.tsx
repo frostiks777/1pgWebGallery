@@ -12,6 +12,7 @@ const MobileMenuSheet = dynamic(
   () => import('./MobileMenuSheet').then((m) => m.MobileMenuSheet),
   { ssr: false },
 );
+// #289: keep 2FA/Passkey setup dialog out of the initial `/` bundle.
 const SecurityModal = dynamic(
   () => import('./SecurityModal').then((m) => m.SecurityModal),
   { ssr: false },

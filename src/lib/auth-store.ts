@@ -2,6 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { randomBytes } from 'crypto';
 
+// Shared with Passkeys (#293, PR 3/4) so both factors live in one atomic file.
 export interface StoredPasskey {
   id: string;
   publicKey: string; // base64url
@@ -59,6 +60,9 @@ export async function writeAuthCredentials(creds: AuthCredentials): Promise<void
   const dir = getAuthDir();
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   const target = getCredentialsPath();
+  // Write to a sibling temp file and rename atomically: credentials.json is
+  // read on every login, so a truncated write on crash/power loss would corrupt
+  // JSON and lock the owner out until manual SSH recovery.
   const tmp = `${target}.${randomBytes(6).toString('hex')}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(creds, null, 2), { encoding: 'utf8', mode: 0o600 });
   await fs.rename(tmp, target);
