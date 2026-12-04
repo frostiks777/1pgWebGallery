@@ -140,10 +140,19 @@ test.describe('Passkeys / WebAuthn (#289)', () => {
       await page.getByRole('button', { name: 'Войти по Passkey' }).click();
       await expect(page.locator('.obs-photo-card').first()).toBeVisible();
 
-      // Delete the passkey from Security modal.
-      await page.getByRole('button', { name: 'Безопасность' }).click();
+      // Open Security modal via mobile drawer (390×844) to verify MobileMenuSheet
+      // closes and does not trap focus/pointer-events on mobile Chrome: delete
+      // the desktop key first (same virtual authenticator is in excludeCredentials),
+      // then type and register a mobile key.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByLabel('Открыть меню').click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Безопасность' }).click();
+      await expect(page.getByRole('dialog', { name: 'Безопасность' })).toBeVisible();
       await page.getByRole('button', { name: 'Удалить Passkey Test MacBook' }).click();
       await expect(page.getByText('Test MacBook')).toHaveCount(0);
+      await page.getByLabel('Название Passkey').fill('Android Chrome');
+      await page.getByRole('button', { name: 'Привязать' }).click();
+      await expect(page.getByText('Android Chrome')).toBeVisible();
     } finally {
       await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }).catch(() => {});
       if (prevPass === undefined) delete process.env.WEBDAV_LOGON_PASSWORD;

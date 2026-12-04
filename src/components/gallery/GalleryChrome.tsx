@@ -443,13 +443,21 @@ export function GalleryChrome({
       </form>
     ) : null;
 
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
 
+  // Must close MobileMenuSheet before opening SecurityModal: Sheet is backed by
+  // @radix-ui/react-dialog, which sets `pointer-events: none` on document.body
+  // and traps focus inside the drawer — leaving it open blocks touch and typing
+  // inside SecurityModal on mobile Chrome.
   const securityButton =
     authRequired && isAuthenticated ? (
       <button
         type="button"
-        onClick={() => setSecurityOpen(true)}
+        onClick={() => {
+          setMobileMenuOpen(false);
+          setSecurityOpen(true);
+        }}
         className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
         aria-label="Безопасность"
         title="Безопасность"
@@ -462,7 +470,10 @@ export function GalleryChrome({
     authRequired && isAuthenticated && onLogout ? (
       <button
         type="button"
-        onClick={onLogout}
+        onClick={() => {
+          setMobileMenuOpen(false);
+          onLogout();
+        }}
         className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
         aria-label="Выйти"
         title="Выйти"
@@ -486,8 +497,6 @@ export function GalleryChrome({
       {logoutButton}
     </div>
   );
-
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const mobileSheet = (
     <div className="flex md:hidden items-center gap-2">
