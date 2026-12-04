@@ -16,7 +16,7 @@ function computeExpectedToken(): string {
 
 export function validateAuthCookie(req: NextRequest): boolean {
   if (!isAuthRequired()) return true;
-  const token = req.cookies.get(COOKIE_NAME)?.value;
+  const token = req.cookies?.get(COOKIE_NAME)?.value;
   if (!token) return false;
   const expected = computeExpectedToken();
   if (token.length !== expected.length) return false;
@@ -48,6 +48,20 @@ export function buildAuthCookie(isSecure: boolean): { name: string; value: strin
       sameSite: 'lax' as const,
       path: '/',
       maxAge: COOKIE_MAX_AGE,
+    },
+  };
+}
+
+export function buildLogoutCookie(isSecure: boolean): { name: string; value: string; options: Record<string, unknown> } {
+  return {
+    name: COOKIE_NAME,
+    value: '',
+    options: {
+      httpOnly: true,
+      secure: isSecure,
+      sameSite: 'lax' as const,
+      path: '/',
+      maxAge: 0,
     },
   };
 }

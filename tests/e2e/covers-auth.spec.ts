@@ -26,10 +26,9 @@ test('anonymous visitor behind the password gate does not PATCH covers', async (
   });
 
   await page.goto('/');
-  // Desktop and mobile toolbars both render the field; one is CSS-hidden.
+  // #289: full-site gate shows the login screen and hides the gallery completely.
   await expect(page.getByLabel('Пароль').first()).toBeVisible();
-  // The grid keeps loading behind the gate; that is when auto-init used to fire.
-  await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+  await expect(page.locator('.obs-photo-card')).toHaveCount(0);
   await page.waitForTimeout(500);
 
   expect(patchCalls).toBe(0);

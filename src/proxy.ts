@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAuthRequired, validateAuthCookie } from '@/lib/auth';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // In-memory rate limiter (resets on server restart).
@@ -77,9 +78,9 @@ function getClientIp(req: NextRequest): string {
 // (suitable for fully private / intranet deployments protected at network level).
 // ─────────────────────────────────────────────────────────────────────────────
 
-function checkApiAuth(req: NextRequest): boolean {
+function hasValidApiBearer(req: NextRequest): boolean {
   const apiToken = process.env.API_SECRET_TOKEN;
-  if (!apiToken) return true; // auth disabled when no token is configured
+  if (!apiToken) return false;
 
   const authHeader = req.headers.get('authorization');
   if (!authHeader?.startsWith('Bearer ')) return false;
@@ -94,6 +95,12 @@ function checkApiAuth(req: NextRequest): boolean {
   return diff === 0;
 }
 
+function checkApiAuth(req: NextRequest): boolean {
+  const apiToken = process.env.API_SECRET_TOKEN;
+  if (!apiToken) return true; // auth disabled when no token is configured
+  return hasValidApiBearer(req);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Proxy entry point (Next.js 16 — replaces middleware.ts)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -101,9 +108,11 @@ function checkApiAuth(req: NextRequest): boolean {
 export function proxy(req: NextRequest) {
   const ip = getClientIp(req);
 
-  // Tight per-IP throttle on password login (#253): the global 3000 req/min
-  // budget is sized for gallery browsing, not for brute-force protection.
-  const isAuthPost = req.nextUrl.pathname === '/api/auth' && req.method === 'POST';
+  // Tight per-IP throttle on auth mutations (#253, #289): covers /api/auth and
+  // upcoming /api/auth/* (TOTP/Passkey) so brute-force stays capped at 10/min.
+  const isAuthPost =
+    (req.nextUrl.pathname === '/api/auth' || req.nextUrl.pathname.startsWith('/api/auth/')) &&
+    req.method === 'POST';
   if (isAuthPost && !checkBucket(authRateMap, ip, AUTH_RATE_LIMIT)) {
     return NextResponse.json(
       { error: 'Too Many Requests' },
@@ -136,6 +145,16 @@ export function proxy(req: NextRequest) {
       { error: 'Unauthorized' },
       { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } },
     );
+  }
+
+  // Full-site session gate (#289): when WEBDAV_LOGON_PASSWORD is set, every
+  // data route requires a valid gallery-auth cookie (or API_SECRET_TOKEN for
+  // headless cron jobs such as nightly /api/video-transcode). Only /api/health
+  // and /api/auth* stay reachable anonymously.
+  const isAuthRoute =
+    req.nextUrl.pathname === '/api/auth' || req.nextUrl.pathname.startsWith('/api/auth/');
+  if (isAuthRequired() && !isHealthRequest && !isAuthRoute && !hasValidApiBearer(req) && !validateAuthCookie(req)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   return NextResponse.next();

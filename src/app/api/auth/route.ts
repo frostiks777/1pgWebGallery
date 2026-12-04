@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAuthRequired, validateAuthCookie, checkPassword, buildAuthCookie } from '@/lib/auth';
+import { isAuthRequired, validateAuthCookie, checkPassword, buildAuthCookie, buildLogoutCookie } from '@/lib/auth';
 
 function getClientInfo(req: NextRequest): { ip: string; ua: string } {
   // Match src/proxy.ts getClientIp (#253): trust X-Real-IP from nginx first,
@@ -55,4 +55,16 @@ export async function POST(req: NextRequest) {
     console.warn(`[AUTH FAILURE] IP: ${ip} | UA: ${ua} | ${timestamp}`);
     return NextResponse.json({ success: false, error: 'Invalid password' }, { status: 401 });
   }
+}
+
+export async function DELETE(req: NextRequest) {
+  const { ip, ua } = getClientInfo(req);
+  const timestamp = new Date().toISOString();
+  console.info(`[AUTH LOGOUT] IP: ${ip} | UA: ${ua} | ${timestamp}`);
+  const proto = req.headers.get('x-forwarded-proto');
+  const isSecure = proto === 'https' || req.url.startsWith('https');
+  const cookie = buildLogoutCookie(isSecure);
+  const res = NextResponse.json({ success: true });
+  res.cookies.set(cookie.name, cookie.value, cookie.options as Parameters<typeof res.cookies.set>[2]);
+  return res;
 }

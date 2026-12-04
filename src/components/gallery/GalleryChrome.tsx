@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, ChevronDown, Search, X } from 'lucide-react';
+import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, LogOut, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Sheet,
@@ -319,6 +319,7 @@ export interface GalleryChromeProps {
   onAuthSubmit: (e: FormEvent) => void;
   authLoading: boolean;
   authError: boolean;
+  onLogout?: () => void;
   hiddenInCurrentFolder: number;
   onShowAllHidden?: () => void;
   deletePendingCount: number;
@@ -352,6 +353,7 @@ export function GalleryChrome({
   onAuthSubmit,
   authLoading,
   authError,
+  onLogout,
   hiddenInCurrentFolder,
   onShowAllHidden,
   deletePendingCount,
@@ -419,6 +421,23 @@ export function GalleryChrome({
       </form>
     ) : null;
 
+  const logoutButton =
+    authRequired && isAuthenticated && onLogout ? (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={onLogout}
+            className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
+            aria-label="Выйти"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>Выйти</TooltipContent>
+      </Tooltip>
+    ) : null;
+
   const desktopToolbar = (
     <div className="hidden md:flex flex-wrap items-center justify-end gap-2">
       {passwordBlock}
@@ -430,6 +449,7 @@ export function GalleryChrome({
         onConfirmDelete={onConfirmDelete}
       />
       <ToolbarSortGenRefreshTheme {...sortGenProps} />
+      {logoutButton}
     </div>
   );
 
@@ -455,6 +475,7 @@ export function GalleryChrome({
           <div className="flex flex-col gap-3 px-4 pb-6">
             <div className="flex flex-wrap gap-2">
               <ToolbarSortGenRefreshTheme {...sortGenProps} />
+              {logoutButton}
             </div>
             <div className="flex flex-wrap gap-2">
               <ToolbarMeta
