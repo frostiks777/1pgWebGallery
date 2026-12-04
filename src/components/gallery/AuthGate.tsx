@@ -7,9 +7,13 @@ import { IconAperture, IconMoon, IconSun } from './obsidian-icons';
 interface AuthGateProps {
   password: string;
   onPasswordChange: (value: string) => void;
+  totpEnabled?: boolean;
+  totpCode?: string;
+  onTotpCodeChange?: (value: string) => void;
   onSubmit: (e: FormEvent) => void;
   loading: boolean;
   error: boolean;
+  errorMessage?: string | null;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
 }
@@ -17,9 +21,13 @@ interface AuthGateProps {
 export function AuthGate({
   password,
   onPasswordChange,
+  totpEnabled = false,
+  totpCode = '',
+  onTotpCodeChange,
   onSubmit,
   loading,
   error,
+  errorMessage,
   theme,
   onToggleTheme,
 }: AuthGateProps) {
@@ -67,15 +75,34 @@ export function AuthGate({
             />
           </label>
 
+          {totpEnabled && onTotpCodeChange && (
+            <label className="flex flex-col gap-1.5">
+              <span className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--obs-muted)]">
+                Код 2FA (6 цифр)
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={totpCode}
+                onChange={(e) => onTotpCodeChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                disabled={loading}
+                aria-label="Код 2FA"
+                className="h-11 w-full rounded-[var(--r-md)] border border-[var(--surface-border)] bg-[var(--surface-0)] px-3 font-mono text-sm tracking-[0.25em] text-[var(--fg)] outline-none focus:border-[var(--amber-border)]"
+              />
+            </label>
+          )}
+
           {error && (
-            <p role="alert" className="font-mono text-xs text-red-500">
-              Неверный пароль
+            <p className="font-mono text-xs text-red-500">
+              {errorMessage || 'Неверный пароль'}
             </p>
           )}
 
           <button
             type="submit"
-            disabled={loading || !password}
+            disabled={loading || !password || (totpEnabled && totpCode.length !== 6)}
             aria-label="Войти"
             className="gallery-chip-active h-11 w-full rounded-[var(--r-md)] border font-mono text-xs font-semibold uppercase tracking-[0.16em] inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-50"
           >
