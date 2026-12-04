@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { Loader2, Shield, ShieldCheck, X, Copy, Check } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Loader2, Shield, ShieldCheck, KeyRound, Trash2, X, Copy, Check } from 'lucide-react';
+
+interface PasskeySummary {
+  id: string;
+  name: string;
+  createdAt: string;
+}
 
 interface SecurityModalProps {
   open: boolean;
@@ -11,6 +18,8 @@ interface SecurityModalProps {
 export function SecurityModal({ open, onClose }: SecurityModalProps) {
   const [loading, setLoading] = useState(true);
   const [totpEnabled, setTotpEnabled] = useState(false);
+  const [passkeys, setPasskeys] = useState<PasskeySummary[]>([]);
+  const [passkeyName, setPasskeyName] = useState('');
   const [setupSecret, setSetupSecret] = useState<string | null>(null);
   const [setupUri, setSetupUri] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -23,11 +32,14 @@ export function SecurityModal({ open, onClose }: SecurityModalProps) {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetch('/api/auth/totp')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Failed'))))
-      .then((data: { enabled?: boolean }) => {
+    Promise.all([
+      fetch('/api/auth/totp').then((r) => (r.ok ? r.json() : Promise.reject(new Error('totp')))),
+      fetch('/api/auth/passkey').then((r) => (r.ok ? r.json() : Promise.reject(new Error('passkey')))),
+    ])
+      .then(([totpData, passkeyData]: [{ enabled?: boolean }, { passkeys?: PasskeySummary[] }]) => {
         if (!cancelled) {
-          setTotpEnabled(Boolean(data.enabled));
+          setTotpEnabled(Boolean(totpData.enabled));
+          setPasskeys(Array.isArray(passkeyData.passkeys) ? passkeyData.passkeys : []);
           setLoading(false);
         }
       })
@@ -49,6 +61,73 @@ export function SecurityModal({ open, onClose }: SecurityModalProps) {
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const registerPasskey = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const optRes = await fetch('/api/auth/passkey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'register-options' }),
+      });
+      const optData = (await optRes.json()) as {
+        options?: Parameters<typeof import('@simplewebauthn/browser').startRegistration>[0]['optionsJSON'];
+        challengeId?: string;
+        error?: string;
+      };
+      if (!optRes.ok || !optData.options || !optData.challengeId) {
+        setError(optData.error ?? 'Не удалось начать регистрацию Passkey');
+        return;
+      }
+
+      const { startRegistration } = await import('@simplewebauthn/browser');
+      const attestation = await startRegistration({ optionsJSON: optData.options });
+
+      const verifyRes = await fetch('/api/auth/passkey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'register-verify',
+          challengeId: optData.challengeId,
+          response: attestation,
+          name: passkeyName.trim() || undefined,
+        }),
+      });
+      const verifyData = (await verifyRes.json()) as { passkey?: PasskeySummary; error?: string };
+      if (!verifyRes.ok || !verifyData.passkey) {
+        setError(verifyData.error ?? 'Не удалось сохранить Passkey');
+        return;
+      }
+      setPasskeys((prev) => [...prev.filter((pk) => pk.id !== verifyData.passkey!.id), verifyData.passkey!]);
+      setPasskeyName('');
+    } catch {
+      setError('Регистрация Passkey отменена или не поддерживается браузером');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deletePasskey = async (id: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/auth/passkey', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) {
+        setError('Не удалось удалить Passkey');
+        return;
+      }
+      setPasskeys((prev) => prev.filter((pk) => pk.id !== id));
+    } catch {
+      setError('Ошибка сети');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const startTotpSetup = async () => {
     setBusy(true);
@@ -131,7 +210,7 @@ export function SecurityModal({ open, onClose }: SecurityModalProps) {
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
       onClick={onClose}
@@ -165,7 +244,63 @@ export function SecurityModal({ open, onClose }: SecurityModalProps) {
             <Loader2 className="h-5 w-5 animate-spin text-[var(--amber)]" />
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 max-h-[75vh] overflow-y-auto">
+            <section className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-0)] p-4">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-[var(--amber)]" />
+                  <h3 className="text-sm font-medium">Passkeys</h3>
+                </div>
+                <span className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-muted)]">
+                  {passkeys.length} шт.
+                </span>
+              </div>
+              <p className="text-xs text-[var(--obs-muted)] mb-3">
+                Вход в 1 тап через Face ID, Touch ID, Windows Hello или аппаратный ключ.
+              </p>
+
+              {passkeys.length > 0 && (
+                <ul className="mb-3 flex flex-col gap-1.5">
+                  {passkeys.map((pk) => (
+                    <li
+                      key={pk.id}
+                      className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="truncate font-mono">{pk.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => deletePasskey(pk.id)}
+                        disabled={busy}
+                        aria-label={`Удалить Passkey ${pk.name}`}
+                        className="h-7 w-7 shrink-0 inline-flex items-center justify-center rounded-[var(--r-sm)] text-[var(--obs-muted)] hover:text-red-500 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={passkeyName}
+                  onChange={(e) => setPasskeyName(e.target.value)}
+                  placeholder="Название устройства (необязательно)"
+                  aria-label="Название Passkey"
+                  className="h-9 flex-1 min-w-0 rounded-[var(--r-md)] border border-[var(--surface-border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--fg)] outline-none focus:border-[var(--amber-border)]"
+                />
+                <button
+                  type="button"
+                  onClick={registerPasskey}
+                  disabled={busy}
+                  className="gallery-chip-active h-9 shrink-0 px-3 rounded-[var(--r-md)] border font-mono text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-50"
+                >
+                  Привязать
+                </button>
+              </div>
+            </section>
+
             <section className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-0)] p-4">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
@@ -254,6 +389,7 @@ export function SecurityModal({ open, onClose }: SecurityModalProps) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
