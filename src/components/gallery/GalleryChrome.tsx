@@ -1,30 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, LogOut, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import type { CollageLayout } from './types';
+
+// #286: Sheet pulls @radix-ui/react-dialog + react-remove-scroll (~38 KB) into
+// the initial chunk even though the mobile drawer starts closed.
+const MobileMenuSheet = dynamic(
+  () => import('./MobileMenuSheet').then((m) => m.MobileMenuSheet),
+  { ssr: false },
+);
 import {
   IconAperture,
   IconMasonry,
@@ -123,52 +110,141 @@ function ToolbarMeta({
   return (
     <>
       {hiddenInCurrentFolder > 0 && onShowAllHidden && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={onShowAllHidden}
-              className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
-              aria-label={`Показать ${hiddenInCurrentFolder} скрытых фото`}
-            >
-              <EyeOff className="h-4 w-4" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>Показать {hiddenInCurrentFolder} скрытых</TooltipContent>
-        </Tooltip>
+        <button
+          type="button"
+          onClick={onShowAllHidden}
+          className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
+          aria-label={`Показать ${hiddenInCurrentFolder} скрытых фото`}
+          title={`Показать ${hiddenInCurrentFolder} скрытых`}
+        >
+          <EyeOff className="h-4 w-4" />
+        </button>
       )}
       {deletePendingCount > 0 && onRestoreDeleted && onConfirmDelete && (
         <>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onRestoreDeleted}
-                className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
-                aria-label="Восстановить помеченные к удалению"
-              >
-                <Undo2 className="h-4 w-4 text-[var(--amber)]" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Восстановить</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onConfirmDelete}
-                className="h-[30px] px-2 rounded-[var(--r-md)] text-xs font-mono bg-red-600/90 text-white hover:bg-red-600 max-md:min-h-11 inline-flex items-center gap-1"
-                aria-label="Удалить навсегда"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>({deletePendingCount})</span>
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Удалить навсегда</TooltipContent>
-          </Tooltip>
+          <button
+            type="button"
+            onClick={onRestoreDeleted}
+            className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
+            aria-label="Восстановить помеченные к удалению"
+            title="Восстановить"
+          >
+            <Undo2 className="h-4 w-4 text-[var(--amber)]" />
+          </button>
+          <button
+            type="button"
+            onClick={onConfirmDelete}
+            className="h-[30px] px-2 rounded-[var(--r-md)] text-xs font-mono bg-red-600/90 text-white hover:bg-red-600 max-md:min-h-11 inline-flex items-center gap-1"
+            aria-label="Удалить навсегда"
+            title="Удалить навсегда"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>({deletePendingCount})</span>
+          </button>
         </>
       )}
     </>
+  );
+}
+
+const SORT_MENU_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: 'name-asc', label: 'Имя · по возрастанию' },
+  { value: 'name-desc', label: 'Имя · по убыванию' },
+  { value: 'date-asc', label: 'Дата · старые сначала' },
+  { value: 'date-desc', label: 'Дата · новые сначала' },
+];
+
+// #286: lightweight menu replaces @radix-ui/react-dropdown-menu + floating-ui
+// in the always-mounted header while preserving the menuitemradio contract.
+function SortDropdown({
+  sortOption,
+  onSortChange,
+}: {
+  sortOption: SortOption;
+  onSortChange: (sort: SortOption) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const sl = sortLabel(sortOption);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative inline-flex">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-state={open ? 'open' : 'closed'}
+        className={cn(
+          'inline-flex h-[30px] min-h-[30px] items-center justify-center gap-1 rounded-[var(--r-md)] border border-[var(--surface-border)] bg-[var(--surface-0)] px-2',
+          'font-mono text-xs leading-none text-[var(--fg)] hover:bg-[var(--accent-tint-soft)] data-[state=open]:bg-[var(--accent-tint-soft)]',
+          'transition-all duration-[180ms] max-md:min-h-11 max-md:min-w-0',
+        )}
+        // Must contain the visible "NAME ↑" label (WCAG 2.5.3): a bare
+        // "Сортировка" name contradicts what the button shows.
+        aria-label={`Сортировка: ${sl.line} ${sl.arrow}`}
+      >
+        <IconSort className="size-[13px] shrink-0 opacity-80" />
+        {/* leading-none on the button doesn't reliably reach these text nodes' own line box
+            (measured against the deployed font: the button's line-height alone left them
+            sitting flush against the top of their box) — leading-[1.6] set directly on each
+            span is what actually centers the glyph ink. */}
+        <span className="tracking-wide leading-[1.6]">{sl.line}</span>
+        <span className="tabular-nums text-[var(--amber)] leading-[1.6]">{sl.arrow}</span>
+        <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Сортировка"
+          className="absolute right-0 top-full z-[100] mt-1 min-w-[11rem] rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--popover)] p-1 font-mono text-xs text-[var(--popover-foreground)] shadow-md"
+        >
+          <div className="px-2 py-1.5 text-xs font-medium uppercase tracking-[0.14em] text-[var(--obs-muted)]">
+            Сортировка
+          </div>
+          <div className="-mx-1 my-1 h-px bg-[var(--border)]" />
+          {SORT_MENU_OPTIONS.map((opt) => {
+            const checked = sortOption === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={checked}
+                onClick={() => {
+                  onSortChange(opt.value);
+                  setOpen(false);
+                }}
+                className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-7 pr-2 text-left text-xs outline-none hover:bg-[var(--accent-tint-soft)] focus:bg-[var(--accent-tint-soft)]"
+              >
+                <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+                  {checked && <span className="size-2 rounded-full bg-[var(--amber)]" />}
+                </span>
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -198,109 +274,50 @@ function ToolbarSortGenRefreshTheme({
   | 'theme'
   | 'onToggleTheme'
 >) {
-  const sl = sortLabel(sortOption);
   const genActive = genStatus === 'running' || genStatus === 'done';
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className={cn(
-              'inline-flex h-[30px] min-h-[30px] items-center justify-center gap-1 rounded-[var(--r-md)] border border-[var(--surface-border)] bg-[var(--surface-0)] px-2',
-              'font-mono text-xs leading-none text-[var(--fg)] hover:bg-[var(--accent-tint-soft)] data-[state=open]:bg-[var(--accent-tint-soft)]',
-              'transition-all duration-[180ms] max-md:min-h-11 max-md:min-w-0',
-            )}
-            // Must contain the visible "NAME ↑" label (WCAG 2.5.3): a bare
-            // "Сортировка" name contradicts what the button shows.
-            aria-label={`Сортировка: ${sl.line} ${sl.arrow}`}
-          >
-            <IconSort className="size-[13px] shrink-0 opacity-80" />
-            {/* leading-none on the button doesn't reliably reach these text nodes' own line box
-                (measured against the deployed font: the button's line-height alone left them
-                sitting flush against the top of their box) — leading-[1.6] set directly on each
-                span is what actually centers the glyph ink. */}
-            <span className="tracking-wide leading-[1.6]">{sl.line}</span>
-            <span className="tabular-nums text-[var(--amber)] leading-[1.6]">{sl.arrow}</span>
-            <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="z-[100] min-w-[11rem] font-mono text-xs"
-        >
-          <DropdownMenuLabel className="text-xs uppercase tracking-[0.14em] text-[var(--obs-muted)]">
-            Сортировка
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup value={sortOption} onValueChange={(v) => onSortChange(v as SortOption)}>
-            <DropdownMenuRadioItem value="name-asc" className="text-xs">
-              Имя · по возрастанию
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="name-desc" className="text-xs">
-              Имя · по убыванию
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="date-asc" className="text-xs">
-              Дата · старые сначала
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="date-desc" className="text-xs">
-              Дата · новые сначала
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onGenerate}
-            disabled={genStatus === 'running'}
-            className={cn(iconBtnClass(genActive), 'relative max-md:min-h-11 max-md:min-w-11')}
-            aria-label={genTooltip}
-          >
-            {genStatus === 'running' ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="absolute -bottom-0.5 -right-0.5 text-xs font-bold font-mono bg-[var(--amber)] text-[#1a0f05] rounded-full min-w-[16px] h-4 px-0.5 flex items-center justify-center">
-                  {genProgress}
-                </span>
-              </>
-            ) : genStatus === 'done' ? (
-              <IconCheck className="h-4 w-4 text-[var(--amber)]" />
-            ) : (
-              <CircleDashed className="h-4 w-4 opacity-70" />
-            )}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{genTooltip}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isLoading || isFoldersLoading}
-            className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
-            aria-label="Обновить"
-          >
-            <IconRefresh className={cn('h-4 w-4', (isLoading || isFoldersLoading) && 'animate-spin')} />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>Обновить</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
-            aria-label={theme === 'dark' ? 'Тёмная тема' : 'Светлая тема'}
-          >
-            {theme === 'dark' ? <IconMoon className="h-4 w-4" /> : <IconSun className="h-4 w-4" />}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{theme === 'dark' ? 'Тёмная тема' : 'Светлая тема'}</TooltipContent>
-      </Tooltip>
+      <SortDropdown sortOption={sortOption} onSortChange={onSortChange} />
+      <button
+        type="button"
+        onClick={onGenerate}
+        disabled={genStatus === 'running'}
+        className={cn(iconBtnClass(genActive), 'relative max-md:min-h-11 max-md:min-w-11')}
+        aria-label={genTooltip}
+        title={genTooltip}
+      >
+        {genStatus === 'running' ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span className="absolute -bottom-0.5 -right-0.5 text-xs font-bold font-mono bg-[var(--amber)] text-[#1a0f05] rounded-full min-w-[16px] h-4 px-0.5 flex items-center justify-center">
+              {genProgress}
+            </span>
+          </>
+        ) : genStatus === 'done' ? (
+          <IconCheck className="h-4 w-4 text-[var(--amber)]" />
+        ) : (
+          <CircleDashed className="h-4 w-4 opacity-70" />
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={onRefresh}
+        disabled={isLoading || isFoldersLoading}
+        className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
+        aria-label="Обновить"
+        title="Обновить"
+      >
+        <IconRefresh className={cn('h-4 w-4', (isLoading || isFoldersLoading) && 'animate-spin')} />
+      </button>
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
+        aria-label={theme === 'dark' ? 'Тёмная тема' : 'Светлая тема'}
+        title={theme === 'dark' ? 'Тёмная тема' : 'Светлая тема'}
+      >
+        {theme === 'dark' ? <IconMoon className="h-4 w-4" /> : <IconSun className="h-4 w-4" />}
+      </button>
     </>
   );
 }
@@ -423,19 +440,15 @@ export function GalleryChrome({
 
   const logoutButton =
     authRequired && isAuthenticated && onLogout ? (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onLogout}
-            className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
-            aria-label="Выйти"
-          >
-            <LogOut className="h-4 w-4" strokeWidth={1.75} />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>Выйти</TooltipContent>
-      </Tooltip>
+      <button
+        type="button"
+        onClick={onLogout}
+        className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
+        aria-label="Выйти"
+        title="Выйти"
+      >
+        <LogOut className="h-4 w-4" strokeWidth={1.75} />
+      </button>
     ) : null;
 
   const desktopToolbar = (
@@ -453,42 +466,41 @@ export function GalleryChrome({
     </div>
   );
 
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const mobileSheet = (
     <div className="flex md:hidden items-center gap-2">
       {passwordBlock}
-      <Sheet>
-        <SheetTrigger asChild>
-          <button
-            type="button"
-            className={cn(iconBtnClass(), 'min-h-11 min-w-11')}
-            aria-label="Открыть меню"
-          >
-            <IconMenu />
-          </button>
-        </SheetTrigger>
-        <SheetContent side="right" className="w-[min(100%,320px)] border-[var(--rule)] bg-[var(--bg-elev)]">
-          <SheetHeader>
-            <SheetTitle className="font-mono text-xs tracking-[0.18em] uppercase text-[var(--obs-muted)]">
-              Меню
-            </SheetTitle>
-          </SheetHeader>
-          <div className="flex flex-col gap-3 px-4 pb-6">
-            <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        onClick={() => setMobileMenuOpen(true)}
+        className={cn(iconBtnClass(), 'min-h-11 min-w-11')}
+        aria-label="Открыть меню"
+        aria-expanded={mobileMenuOpen}
+      >
+        <IconMenu />
+      </button>
+      {mobileMenuOpen && (
+        <MobileMenuSheet
+          open={mobileMenuOpen}
+          onOpenChange={setMobileMenuOpen}
+          primaryControls={
+            <>
               <ToolbarSortGenRefreshTheme {...sortGenProps} />
               {logoutButton}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ToolbarMeta
-                hiddenInCurrentFolder={hiddenInCurrentFolder}
-                onShowAllHidden={onShowAllHidden}
-                deletePendingCount={deletePendingCount}
-                onRestoreDeleted={onRestoreDeleted}
-                onConfirmDelete={onConfirmDelete}
-              />
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+            </>
+          }
+          metaControls={
+            <ToolbarMeta
+              hiddenInCurrentFolder={hiddenInCurrentFolder}
+              onShowAllHidden={onShowAllHidden}
+              deletePendingCount={deletePendingCount}
+              onRestoreDeleted={onRestoreDeleted}
+              onConfirmDelete={onConfirmDelete}
+            />
+          }
+        />
+      )}
     </div>
   );
 

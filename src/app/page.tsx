@@ -12,9 +12,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  TooltipProvider,
-} from '@/components/ui/tooltip';
 import { JustifiedLayout } from '@/components/gallery/JustifiedLayout';
 import { AuthGate } from '@/components/gallery/AuthGate';
 import { TimelineView, groupPhotosByMonth } from '@/components/gallery/TimelineView';
@@ -1039,9 +1036,11 @@ export default function GalleryPage() {
   }
 
   return (
-    <TooltipProvider>
-      <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--fg)]">
-        <GalleryChrome
+    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--fg)]">
+      {/* #286: only show breadcrumbs inside subfolders — mounting the bar on `/`
+          after /api/folders resolves grew the sticky header by ~48 px on mobile
+          WebDAV and shifted the entire page down (CLS 0.143). */}
+      <GalleryChrome
           mode={mode}
           webDavIndicator={webDavIndicator}
           layout={layout}
@@ -1072,7 +1071,7 @@ export default function GalleryPage() {
           onToggleTheme={toggleTheme}
           breadcrumbs={breadcrumbs}
           onBreadcrumbNavigate={goToPath}
-          showBreadcrumbs={mode === 'webdav' && (currentPath !== '' || folders.length > 0)}
+          showBreadcrumbs={mode === 'webdav' && currentPath !== ''}
         />
 
         <main className="flex-1">
@@ -1080,7 +1079,7 @@ export default function GalleryPage() {
               kept as a sibling above it, its insertion on the first data load
               pushed the whole main column 122 px down and produced CLS 0.19
               (#202). Inside main its appearance moves nothing above it. */}
-          {visiblePhotos.length > 0 && !isLoading && !error && (
+          {visiblePhotos.length > 0 && !isLoading && !isFoldersLoading && !error && (
             <GalleryCountRow
               photoCount={filteredPhotos.length}
               layoutLabel={layoutCountLabel(layout)}
@@ -1184,9 +1183,13 @@ export default function GalleryPage() {
             </div>
           )}
 
-          {/* Loading state */}
-          {isLoading && (
-            <div className="flex flex-col items-center justify-center min-h-[30vh]">
+          {/* Loading state: wait for both photos and folders before painting the
+              grid so a slower /api/folders response never inserts the folder
+              shelf above already-rendered photos, and keep min-h-[100svh] so
+              GalleryFooter starts below the fold instead of shifting off-screen
+              when cards mount (CLS 0.11 on 390×844, #286). */}
+          {(isLoading || (isFoldersLoading && folders.length === 0)) && (
+            <div className="flex flex-col items-center justify-center min-h-[100svh]">
               <div className="flex flex-col items-center gap-3">
                 <Loader2 className="h-10 w-10 text-[var(--amber)] animate-spin" />
                 <p className="text-[var(--obs-muted)] font-mono text-sm">Загрузка фото…</p>
@@ -1243,7 +1246,7 @@ export default function GalleryPage() {
             </div>
           )}
 
-          {!isLoading && !error && filteredPhotos.length > 0 && (
+          {!isLoading && !isFoldersLoading && !error && filteredPhotos.length > 0 && (
             <div
               key={layout}
               className={preferReducedMotion ? '' : 'gallery-layout-enter'}
@@ -1281,6 +1284,5 @@ export default function GalleryPage() {
           </button>
         )}
       </div>
-    </TooltipProvider>
   );
 }
