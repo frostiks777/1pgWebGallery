@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, ChevronDown, Search, X } from 'lucide-react';
+import { Loader2, CircleDashed, EyeOff, Undo2, Trash2, LogIn, LogOut, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CollageLayout } from './types';
 
@@ -336,6 +336,7 @@ export interface GalleryChromeProps {
   onAuthSubmit: (e: FormEvent) => void;
   authLoading: boolean;
   authError: boolean;
+  onLogout?: () => void;
   hiddenInCurrentFolder: number;
   onShowAllHidden?: () => void;
   deletePendingCount: number;
@@ -369,6 +370,7 @@ export function GalleryChrome({
   onAuthSubmit,
   authLoading,
   authError,
+  onLogout,
   hiddenInCurrentFolder,
   onShowAllHidden,
   deletePendingCount,
@@ -436,6 +438,19 @@ export function GalleryChrome({
       </form>
     ) : null;
 
+  const logoutButton =
+    authRequired && isAuthenticated && onLogout ? (
+      <button
+        type="button"
+        onClick={onLogout}
+        className={cn(iconBtnClass(), 'max-md:min-h-11 max-md:min-w-11')}
+        aria-label="Выйти"
+        title="Выйти"
+      >
+        <LogOut className="h-4 w-4" strokeWidth={1.75} />
+      </button>
+    ) : null;
+
   const desktopToolbar = (
     <div className="hidden md:flex flex-wrap items-center justify-end gap-2">
       {passwordBlock}
@@ -447,6 +462,7 @@ export function GalleryChrome({
         onConfirmDelete={onConfirmDelete}
       />
       <ToolbarSortGenRefreshTheme {...sortGenProps} />
+      {logoutButton}
     </div>
   );
 
@@ -468,7 +484,12 @@ export function GalleryChrome({
         <MobileMenuSheet
           open={mobileMenuOpen}
           onOpenChange={setMobileMenuOpen}
-          primaryControls={<ToolbarSortGenRefreshTheme {...sortGenProps} />}
+          primaryControls={
+            <>
+              <ToolbarSortGenRefreshTheme {...sortGenProps} />
+              {logoutButton}
+            </>
+          }
           metaControls={
             <ToolbarMeta
               hiddenInCurrentFolder={hiddenInCurrentFolder}

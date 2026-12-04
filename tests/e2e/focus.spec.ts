@@ -144,7 +144,7 @@ test('anonymous visitor behind the password gate does not POST /api/focus', asyn
 
   await page.goto('/');
   await expect(page.getByLabel('Пароль').first()).toBeVisible();
-  await expect(page.locator('.obs-photo-card').first()).toBeVisible();
+  await expect(page.locator('.obs-photo-card')).toHaveCount(0);
   await page.waitForTimeout(500);
 
   expect(focusCalls).toBe(0);

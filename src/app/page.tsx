@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { JustifiedLayout } from '@/components/gallery/JustifiedLayout';
+import { AuthGate } from '@/components/gallery/AuthGate';
 import { TimelineView, groupPhotosByMonth } from '@/components/gallery/TimelineView';
 import {
   GalleryChrome,
@@ -425,8 +426,12 @@ export default function GalleryPage() {
     [currentPath],
   );
 
+  const canLoadData = authResolved && (!authRequired || isAuthenticated);
+  const isLocked = authResolved && authRequired && !isAuthenticated;
+
   // Fetch per-directory metadata (hidden + panoramas + covers) whenever folder changes
   useEffect(() => {
+    if (!canLoadData) return;
     const dirParam = currentPath ? `?dir=${encodeURIComponent(currentPath)}` : '?dir=';
     Promise.all([
       fetch(`/api/hidden${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
@@ -439,7 +444,7 @@ export default function GalleryPage() {
       // this folder's covers as loaded.
       setCoverPaths(Array.isArray(coverData.paths) ? coverData.paths : []);
     });
-  }, [currentPath, setCoverPaths]);
+  }, [canLoadData, currentPath, setCoverPaths]);
 
   // Auto-populate covers on first visit to a folder that has none yet
   useEffect(() => {
@@ -528,6 +533,7 @@ export default function GalleryPage() {
   // One-shot status check on mount. The state writes live in the promise
   // chain, not in the effect body, so this is a fetch — not a setState-in-effect.
   useEffect(() => {
+    if (!canLoadData) return;
     let cancelled = false;
     fetch('/api/images/generate')
       .then((r) => r.json())
@@ -538,7 +544,7 @@ export default function GalleryPage() {
     return () => {
       cancelled = true;
     };
-  }, [applyGenerateStatus]);
+  }, [canLoadData, applyGenerateStatus]);
 
   const handleGenerate = useCallback(async () => {
     try {
@@ -600,12 +606,13 @@ export default function GalleryPage() {
       });
   }, []);
 
-  // Initial load. Folder changes go through `goToPath` below, which is an event
-  // handler and therefore free to set the loading flags itself.
+  // Initial load — wait until GET /api/auth confirms access so anonymous
+  // visitors behind the full-site gate never fire 401 data requests (#289).
   useEffect(() => {
+    if (!canLoadData) return;
     fetchFolders('');
     fetchPhotos('');
-  }, [fetchFolders, fetchPhotos]);
+  }, [canLoadData, fetchFolders, fetchPhotos]);
 
   // #143: crop focus is fetched in the background and only ever changes
   // `object-position`, so tiles render exactly as #142 immediately and sharpen
@@ -704,6 +711,20 @@ export default function GalleryPage() {
       setAuthLoading(false);
     }
   }, [authPassword]);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await fetch('/api/auth', { method: 'DELETE' });
+    } catch {
+      /* ignore network errors and lock UI regardless */
+    }
+    setIsAuthenticated(false);
+    setAuthPassword('');
+    setOriginalPhotos([]);
+    setFolders([]);
+    setPhotoFocus({});
+    setLightboxOpen(false);
+  }, []);
 
   const handlePhotoClick = useCallback((photo: Photo, index: number) => {
     setCurrentPhotoIndex(index);
@@ -1000,6 +1021,20 @@ export default function GalleryPage() {
     return 'connected';
   }, [isLoading, mode, error]);
 
+  if (isLocked) {
+    return (
+      <AuthGate
+        password={authPassword}
+        onPasswordChange={setAuthPassword}
+        onSubmit={handleAuthSubmit}
+        loading={authLoading}
+        error={authError}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--fg)]">
       {/* #286: only show breadcrumbs inside subfolders — mounting the bar on `/`
@@ -1019,6 +1054,7 @@ export default function GalleryPage() {
           onAuthSubmit={handleAuthSubmit}
           authLoading={authLoading}
           authError={authError}
+          onLogout={handleLogout}
           hiddenInCurrentFolder={hiddenInCurrentFolder.length}
           onShowAllHidden={hiddenInCurrentFolder.length > 0 ? handleShowAll : undefined}
           deletePendingCount={deletePendingInFolder.length}
