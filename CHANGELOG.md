@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.15.0...v1.15.1) (2026-12-04)
+
+
+### Performance Improvements
+
+* **gallery:** eliminate CLS, trim initial Radix JS, and fix light accent contrast ([#286](https://github.com/frostiks777/1pgWebGallery/issues/286)) ([215ff59](https://github.com/frostiks777/1pgWebGallery/commit/215ff594af1d68a61cbe4dd74c2b9f96134d843e))
+* **gallery:** eliminate CLS, trim initial Radix JS, and fix light accent contrast ([#286](https://github.com/frostiks777/1pgWebGallery/issues/286)) ([d7ded3b](https://github.com/frostiks777/1pgWebGallery/commit/d7ded3b1622c1f071a907fb73a003111a47a60e7))
+
 ## [1.15.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.14.0...v1.15.0) (2026-12-03)
 
 
