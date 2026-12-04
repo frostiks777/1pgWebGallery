@@ -14,6 +14,10 @@
 9. [Видео в галерее](#9-видео-в-галерее)
 10. [CI/CD (GitHub Actions)](#10-cicd-github-actions)
 11. [Мониторинг и health](#11-мониторинг-и-health)
+12. [Защита периметра авторизации](#12-защита-периметра-авторизации-nginx-rate-limit--fail2ban-289)
+    - [12.1. Nginx limit_req для /api/auth](#121-nginx-limit_req-для-apiauth-уже-в-nginxconf)
+    - [12.2. Fail2Ban по журналу systemd](#122-fail2ban-по-журналу-systemd-photo-gallery)
+    - [12.3. Аварийный сброс 2FA / Passkeys по SSH](#123-аварийный-сброс-2fa--passkeys-по-ssh)
 
 ---
 
@@ -805,41 +809,24 @@ sudo journalctl -u photo-gallery --since "1h"    # За последний ча�
 
 ---
 
-## 11. Защита периметра авторизации (Nginx rate-limit + Fail2Ban, #289)
+## 12. Защита периметра авторизации (Nginx rate-limit + Fail2Ban, #289)
 
 Встроенный rate-limiter в `src/proxy.ts` (`API_AUTH_RATE_LIMIT`, по умолчанию 10/мин на IP)
 отсекает перебор на уровне Node.js, но при флуде запросы всё равно доходят до приложения.
 Два лёгких слоя на VPS (практически 0 МБ RAM) режут перебор раньше:
 
-### 11.1. Nginx `limit_req` для `/api/auth`
+### 12.1. Nginx `limit_req` для `/api/auth` (уже в `nginx.conf`)
 
-В контексте `http` (в `/etc/nginx/nginx.conf` или вверху конфига сайта):
-
-```nginx
-limit_req_zone $binary_remote_addr zone=gallery_auth:5m rate=5r/m;
-```
-
-В блоке `server` (перед общим `location /api/`):
-
-```nginx
-location /api/auth {
-    limit_req zone=gallery_auth burst=5 nodelay;
-    limit_req_status 429;
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-}
-```
-
-Проверка и применение:
+В каноническом [`nginx.conf`](./nginx.conf) уже прописаны `limit_req_zone ... zone=gallery_auth:5m rate=5r/m;`
+и отдельный блок `location /api/auth` (`burst=5 nodelay`, статус `429`) с пробросом `X-Real-IP` и
+`X-Forwarded-For` (чтобы `src/proxy.ts` и лог `[AUTH FAILURE]` видели реальный адрес клиента).
+Руками в `/etc/nginx/` ничего дописывать не нужно — обновите конфиг из репозитория (`setup-nginx.sh` §5) и проверьте:
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 11.2. Fail2Ban по журналу `systemd` (`photo-gallery`)
+### 12.2. Fail2Ban по журналу `systemd` (`photo-gallery`)
 
 Все неудачные попытки входа (пароль, TOTP, Passkey) пишутся в `journald` строкой вида:
 `[AUTH FAILURE] IP: <ip> | UA: ...`
@@ -877,7 +864,7 @@ sudo systemctl enable --now fail2ban
 sudo fail2ban-client status photo-gallery-auth
 ```
 
-### 11.3. Аварийный сброс 2FA / Passkeys по SSH
+### 12.3. Аварийный сброс 2FA / Passkeys по SSH
 
 Привязанные Passkey-ключи и TOTP-секрет хранятся в `CACHE_DIR/auth/credentials.json`
 (`/var/www/apps/photo-gallery/.data/auth/credentials.json`, права `0600`, вне `release/` —
