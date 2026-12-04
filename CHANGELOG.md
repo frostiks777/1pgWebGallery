@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.18.0...v1.18.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ci:** allow expected 501 video poster fallback in deploy smoke check ([3149d32](https://github.com/frostiks777/1pgWebGallery/commit/3149d32ac7d39055ebdcfd6a50bb8939a655db8c))
+* **ci:** ignore expected 501 video poster fallback when runner lacks ffmpeg ([ddba0bd](https://github.com/frostiks777/1pgWebGallery/commit/ddba0bd8b0c5b1e2733f00ff273aa87fac07418c))
+
 ## [1.18.0](https://github.com/frostiks777/1pgWebGallery/compare/v1.17.0...v1.18.0) (2026-12-04)
 
 
