@@ -109,7 +109,7 @@
   --input: rgba(0, 0, 0, 0.1);
   --ring: #e6a85a;
 
-  /* Overlays + themeable UI (BRIEF + BRIEF-cyberpunk) */
+  /* Overlays + themeable UI shared by both themes */
   --scanlines: none;
   --vignette: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.08) 100%);
   --grain-opacity: 0.065;
@@ -137,7 +137,7 @@
   --album-mat-outline: var(--rule);
 }
 
-/* Cyberpunk light — Obsidian_Theme/BRIEF-cyberpunk.md */
+/* Cyberpunk light — light palette variant */
 /* Coordinated light — teal counterpart to the dark theme's amber, same warm-neutral base */
 html[data-theme="light"] {
   --bg: #f0ede4;
@@ -350,7 +350,7 @@ html[data-theme="light"] {
   }
 }
 
-/* Film grain + vignette / scanlines (BRIEF §2, BRIEF-cyberpunk §3) — below lightbox z-index */
+/* Film grain + vignette / scanlines — below lightbox z-index */
 body::before {
   content: "";
   position: fixed;

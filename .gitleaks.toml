@@ -23,7 +23,6 @@ paths = [
   '''\.cursor/commands/security-audit\.md''',
   '''README\.md''',
   '''DEPLOYMENT\.md''',
-  '''INSTALL\.md''',
 ]
 
 regexes = [
