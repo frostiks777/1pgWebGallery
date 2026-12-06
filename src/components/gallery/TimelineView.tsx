@@ -71,11 +71,16 @@ export function groupPhotosByMonth(photos: Photo[]): TimelineSection[] {
 }
 
 interface TimelineViewProps {
-  sections: TimelineSection[];
+  sections?: TimelineSection[];
+  photos?: Photo[];
   renderSectionPhotos: (photos: Photo[]) => ReactNode;
 }
 
-export function TimelineView({ sections, renderSectionPhotos }: TimelineViewProps) {
+export function TimelineView({ sections: providedSections, photos, renderSectionPhotos }: TimelineViewProps) {
+  const sections = useMemo(
+    () => providedSections ?? groupPhotosByMonth(photos ?? []),
+    [providedSections, photos],
+  );
   const [activeId, setActiveId] = useState<string>(() => sections[0]?.id ?? '');
 
   useEffect(() => {
