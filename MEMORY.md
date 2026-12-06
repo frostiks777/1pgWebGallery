@@ -122,7 +122,7 @@
   `ai/tasks/<date>/<slug>/`; крупные фичи и баги — GitHub Issues (ADR-0002). Процессные
   скиллы: `interview → plan → ponytail → tdd → verify → commit-push`. На практике inbox-пайплайн
   не использовался — работа шла через issue; механика доступна, но не дефолтный путь.
-- **Скиллы:** **89** каталогов в `.agents/skills/`; `skills-lock.json` — 38 записей
+- **Скиллы:** **87** каталогов в `.agents/skills/`; `skills-lock.json` — 38 записей
   mattpocock (lock, а не полный manifest). Загружаются по `description` из frontmatter.
 - **GitHub Actions:** четыре воркфлоу с агентом (`/oc`, триаж, авторевью, аудит) —
   ADR-0004; провайдер OpenRouter, ключ `OPENROUTER_API_KEY`, модель — Variable

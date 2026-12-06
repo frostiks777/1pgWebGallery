@@ -302,7 +302,7 @@ If the inbox pipeline is used:
 
 ## Agent skills
 
-89 skill directories live in `.agents/skills/` — project process skills plus upstream sets
+87 skill directories live in `.agents/skills/` — project process skills plus upstream sets
 (mattpocock/skills, tech-leads-club and others). `skills-lock.json` only pins **38** of them, all
 `source: mattpocock/skills`; it is **not** a full manifest of the directory. Skills are loaded by
 the `skill` tool through their `description` frontmatter. Only `.agents/skills/` is used — not
@@ -323,9 +323,8 @@ Project process skills, in the order they run:
 - `telegram-bridge` — personal Telegram approvals (see `## Notifications`).
 
 To add a skill: create `.agents/skills/<name>/SKILL.md` with YAML frontmatter (`name` must
-equal the directory name, `description` is the trigger). `apply-design` and
-`apply-design-v2` are inherited from the course project and do not apply here — they carry a
-banner saying so; delete them in the cleanup phase.
+equal the directory name, `description` is the trigger). The inherited course-project
+`apply-design` skills were removed in the 2026-12-07 cleanup.
 
 ## Агент в GitHub Actions
 
