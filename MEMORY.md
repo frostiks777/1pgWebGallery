@@ -60,11 +60,11 @@
   `perf-302`, `photo-thumbnail`, `sec-251`), 4 локальные и 10 remote-веток, `.agents-runs/`,
   `.next/`, `test-results/`, `tsconfig.tsbuildinfo`, `.thumbs-v2/` в `public/demo-photos/`;
   затем legacy-доки (`INSTALL.md`, `install.sh`, `MIGRATION.md`, `CHECKLIST.md`,
-  `PERFORMANCE.md`, `Obsidian_Theme/BRIEF*.md`), шаблоны `.claude`/`.cursor`/`.devcontainer`
-  и скиллы `apply-design*`. `git fetch --prune` оставил только `origin/main`, локальный
-  `main` обновлён до `da5d9da`. Остаток — решение по `ai/` (см. «Открытые решения»).
-- **Следующий шаг:** решить судьбу `ai/`-пайплайна, перезамерить Lighthouse и закрыть #302,
-  решить по Vitest и branch protection.
+  `PERFORMANCE.md`, `Obsidian_Theme/BRIEF*.md`), шаблоны `.claude`/`.cursor`/`.devcontainer`,
+  скиллы `apply-design*` и `ai/`-пайплайн (`inbox`, `tasks`, `process-inbox`/`perform-task`/
+  `continue`). `git fetch --prune` оставил только `origin/main`, локальный `main` обновлён до
+  `da5d9da`. Фаза 2 завершена; ADR-0002 переведён в Superseded by ADR-0007.
+- **Следующий шаг:** перезамерить Lighthouse и закрыть #302, решить по Vitest и branch protection.
 
 ## Проверки (baseline 2026-12-07)
 
@@ -120,11 +120,10 @@
 - **Health:** `/api/health` публичный (проверка WebDAV, без bearer-токена); проба
   `.github/workflows/health.yml` раз в 15 минут с Telegram-алертом. Внешний uptime-сервис
   не заводим (решение владельца 2026-11-16): остаточный риск — падение самого Actions.
-- **AI-цикл:** `ai/inbox.md` → `.agents/skills/{process-inbox,perform-task,continue}` →
-  `ai/tasks/<date>/<slug>/`; крупные фичи и баги — GitHub Issues (ADR-0002). Процессные
-  скиллы: `interview → plan → ponytail → tdd → verify → commit-push`. На практике inbox-пайплайн
-  не использовался — работа шла через issue; механика доступна, но не дефолтный путь.
-- **Скиллы:** **87** каталогов в `.agents/skills/`; `skills-lock.json` — 38 записей
+- **AI-цикл:** GitHub Issues — единственный трекер (ADR-0007); локальный `ai/`-пайплайн удалён
+  2026-12-07. Процессные скиллы: `interview → plan → ponytail → tdd → verify → commit-push`.
+  Мелкие механические правки могут обходиться без issue.
+- **Скиллы:** **84** каталога в `.agents/skills/`; `skills-lock.json` — 38 записей
   mattpocock (lock, а не полный manifest). Загружаются по `description` из frontmatter.
 - **GitHub Actions:** четыре воркфлоу с агентом (`/oc`, триаж, авторевью, аудит) —
   ADR-0004; провайдер OpenRouter, ключ `OPENROUTER_API_KEY`, модель — Variable
@@ -149,21 +148,21 @@
   нерешённая задача; нужно до крупной новой логики (разбор §9 rewrite-vs-fix).
 - **Branch protection `main`** — отсутствует. ADR-0004 называет её надёжной защитой от
   прямого пуша; включение — в настройках репозитория (владелец).
-- **Фаза 2 — остаток:** `ai/inbox.md` + `ai/tasks/`. Пайплайн ни разу не использовался, но на
-  него ссылаются ADR-0002, три места в `AGENTS.md`, комментарий в `opencode-triage.yml` и
-  четыре скилла (`process-inbox`, `perform-task`, `continue`, `commit-push`). Удаление требует
-  ADR, отменяющего ADR-0002, и правки этих файлов; решение владельца.
+- **Фаза 2 завершена 2026-12-07:** удалены worktrees, влитые ветки, `.agents-runs/`,
+  legacy-доки, чужие шаблоны, `apply-design*` и `ai/`-пайплайн. Открытых legacy-файлов нет;
+  ADR-0002 переведён в Superseded by ADR-0007.
 
 ## Ключевые решения
 
 | ADR | Решение |
 |---|---|
 | [0001](docs/adr/0001-record-architecture-decisions.md) | Ведём ADR в `docs/adr/` |
-| [0002](docs/adr/0002-hybrid-task-tracking.md) | Гибридный трекинг: `ai/tasks` + GitHub Issues |
+| [0002](docs/adr/0002-hybrid-task-tracking.md) | Гибридный трекинг: `ai/tasks` + GitHub Issues (Superseded by 0007) |
 | [0003](docs/adr/0003-ci-lint-and-build.md) | CI: lint (с 2026-10-15 блокирующий) + build, без e2e |
 | [0004](docs/adr/0004-agent-workflows-in-github-actions.md) | Агент в Actions: `/oc`, триаж, ревью, аудит |
 | [0005](docs/adr/0005-bun-only-package-manager.md) | bun — единственный пакетный менеджер, npm запрещён через `devEngines` |
 | [0006](docs/adr/0006-video-poster-pipeline.md) | Постер из видео — файл на диск, первый ключевой кадр ffmpeg |
+| [0007](docs/adr/0007-github-issues-as-sole-tracker.md) | GitHub Issues — единственный трекер задач |
 
 ## API событий opencode v2 (проверено на v2.0.29 замером, не по памяти)
 

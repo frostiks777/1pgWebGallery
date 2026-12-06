@@ -1,6 +1,6 @@
-# Checks perform-task must run before committing
+# Checks every change must run before committing
 
-Shared by `.agents/skills/perform-task/SKILL.md`. Read `AGENTS.md`'s "Known baseline
+Shared by the process skills and `AGENTS.md`. Read `AGENTS.md`'s "Known baseline
 issues" section first — lint and types are expected to be clean, so anything red is a
 regression; `bun run build` is the one check with an environment-dependent baseline.
 

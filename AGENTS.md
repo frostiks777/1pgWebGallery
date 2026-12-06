@@ -225,12 +225,11 @@ gets it live from there.
 
 ## AI-assisted development cycle
 
-Task tracking is hybrid: small mechanical work → `ai/inbox.md` → `ai/tasks/<date>/<slug>/`
-(`task.md` + `state.yaml`), driven by `process-inbox` / `perform-task` / `continue`; large work →
-GitHub Issue first. All state lives in this repo's own git history. **The inbox/task pipeline has
-not been used in this repo in practice** — `git log` over `ai/tasks/` shows only the initial
-scaffolding, `ai/tasks/` holds no task directories today, and real work went through issues; treat
-the mechanics below as available, but not the default path.
+GitHub Issues is the only task tracker ([ADR-0007](docs/adr/0007-github-issues-as-sole-tracker.md)).
+Small mechanical work may be done without an issue; large features and bugs go to an Issue first.
+All state lives in this repo's own git history. The former local queue
+(`ai/inbox.md` → `ai/tasks/` and its skills) was removed on 2026-12-07: it never produced a task,
+and two parallel backlogs only created routing overhead.
 
 ### Один checkout на сессию — это больше не так
 
@@ -244,8 +243,8 @@ the mechanics below as available, but not the default path.
 | `/home/andrew/github/1pgWebGallery` | `main` | Основной checkout: мержи, правки в `main`, чтение |
 | `/home/andrew/github/1pgWebGallery-<slug>` | `feat/...` | Task-worktree под задачу (`<repo>-<slug>`); удаляется после мержа |
 
-`git worktree list` сейчас показывает и чужие копии: `1pgWebGallery-sec-251` (ветка влита, PR #255
-закрыт) и detached-копию пула Kilo — не переключай в них ветки и не удаляй их.
+`git worktree list` может показывать detached-копию пула Kilo — она не наша: не переключай в ней
+ветки и не удаляй её.
 
 Правила, которые это влечёт:
 
@@ -284,25 +283,13 @@ the mechanics below as available, but not the default path.
 Открытый PR — исключение: его worktree живёт до мержа. Ветку release-please можно удалять
 после мержа релизного PR — бот пересоздаст её к следующему релизу.
 
-If the inbox pipeline is used:
-
-- Route first: a large feature or bug (public API/UX, `.data` format, > ~2 files) goes to a
-  GitHub Issue instead — see `## Agent behavior`. The inbox/task queue is for small, mechanical work.
-  An approved plan is not an exception: it is split into atomic issues **before** the first
-  edit, one issue per verifiable change (`## Agent behavior` → «One issue, one change»).
-- Note what needs doing in `ai/inbox.md`, in your own words.
-- `.agents/skills/process-inbox/SKILL.md` → task dirs under `ai/tasks/<date>/<slug>/`
-  (`task.md` + `state.yaml`).
-- `.agents/skills/perform-task/SKILL.md` → implements exactly one task: change, self-review the full
-  diff against `## Acceptance`, run `.agents/shared/checks.md`, commit, mark done or honestly blocked.
-  Inside a task, run the process skills in order: `interview` → `plan` → (`ponytail`) → (`tdd`) →
-  `verify` → `commit-push` (see `## Agent skills`).
-- `.agents/skills/continue/SKILL.md` → drains the queue (in-progress → oldest `todo` → process inbox).
-- `git log`/`blame` over `ai/tasks/` is the record of what the AI did and why.
+An approved plan is not an exception: split it into atomic issues **before** the first edit — one
+issue per verifiable change (`## Agent behavior` → «One issue, one change»). A large feature or bug
+(public API/UX, `.data` format, > ~2 files) always gets an issue first.
 
 ## Agent skills
 
-87 skill directories live in `.agents/skills/` — project process skills plus upstream sets
+84 skill directories live in `.agents/skills/` — project process skills plus upstream sets
 (mattpocock/skills, tech-leads-club and others). `skills-lock.json` only pins **38** of them, all
 `source: mattpocock/skills`; it is **not** a full manifest of the directory. Skills are loaded by
 the `skill` tool through their `description` frontmatter. Only `.agents/skills/` is used — not
@@ -454,10 +441,10 @@ Keep messages short, in Russian, no secrets.
 
 ## Agent behavior
 
-- **Task routing (hybrid):** small, mechanical work → `ai/inbox.md` → `ai/tasks/` (see
-  `## AI-assisted development cycle`). Large features and bugs, or anything touching the public
-  API, top-level UI behavior, or the `.data` format → GitHub Issue first (`gh issue create`,
-  labels from `docs/agents/triage-labels.md`); put `(#NN)` in the commit message as a
+- **Task routing:** GitHub Issues is the only tracker (ADR-0007); there is no `ai/` queue.
+  Small mechanical work may skip the tracker. Large features and bugs, or anything touching the
+  public API, top-level UI behavior, or the `.data` format → GitHub Issue first (`gh issue
+  create`, labels from `docs/agents/triage-labels.md`); put `(#NN)` in the commit message as a
   cross-reference and put `Closes #NN` on its own line in the PR body — GitHub closes the
   issue when the PR is merged, and shows the PR as linked on the issue. `(#NN)` alone never
   closes anything. Single-line mechanical fixes may skip both.

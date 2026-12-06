@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Smoke-test config for the AI dev cycle (.agents/skills/perform-task).
+ * Smoke-test config for the local e2e checks.
  * Boots `next dev` on its own and points tests at it — nothing to start by hand.
  * Run: `bun run test:e2e` or `bunx playwright test` (first time in a fresh worktree:
  * `bunx playwright install chromium`). Not `npx` — npm is refused here, see #36.
