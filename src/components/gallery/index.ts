@@ -16,4 +16,5 @@ export {
   type WebDavIndicator,
 } from './GalleryChrome';
 export { PhotoCard } from './PhotoCard';
+export { PhotoThumbnail, type PhotoThumbnailProps } from './PhotoThumbnail';
 export type { Photo, CollageLayout } from './types';

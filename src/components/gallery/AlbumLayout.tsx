@@ -2,10 +2,8 @@
 
 import { useMemo } from 'react';
 import { Photo } from './types';
-import { EyeOff, Trash2, RectangleHorizontal, Star, Play } from 'lucide-react';
-import { useRetryingImage } from './useRetryingImage';
-import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { isStandaloneVideo, thumbFocusStyle } from '@/lib/thumbFocus';
+import { EyeOff, Trash2, RectangleHorizontal, Star } from 'lucide-react';
+import { PhotoThumbnail } from './PhotoThumbnail';
 
 interface AlbumLayoutProps {
   photos: Photo[];
@@ -53,23 +51,6 @@ function AlbumCard({
   isCover?: boolean;
   onToggleCover?: (photo: Photo) => void;
 }) {
-  // Demo photos are bundled static files: they skip /api/images and its
-  // immutable URL versioning, and a dev-server reload is their cache invalidation.
-  const thumbnailUrl = photo.path.startsWith('/demo-photos/')
-    ? photo.path
-    : buildImageUrl(photo.path, 'thumbnail', photo.lastModified);
-
-  // Same transient-503 & throttling story as PhotoCard (#98, #225): a failed
-  // card retries itself with jitter instead of staying crossed out.
-  const {
-    src: imageSrc,
-    isLoading,
-    hasError,
-    onLoad: handleImageLoad,
-    onError: handleImageError,
-    targetRef,
-  } = useRetryingImage(thumbnailUrl, { eager: index < 8 });
-
   const caption = photo.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
 
   return (
@@ -91,61 +72,18 @@ function AlbumCard({
         style={{ background: 'var(--album-mat-bg)' }}
       >
         <div
-          ref={targetRef}
           className="flex-1 overflow-hidden relative min-h-0"
           style={{ background: 'var(--album-photo-bg)' }}
         >
-          {!hasError && (
-            <>
-              {isLoading && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div
-                    className="w-5 h-5 rounded-full mx-auto"
-                    style={{
-                      border: '2px solid var(--album-spin-border)',
-                      borderTopColor: 'var(--album-spin-top)',
-                      animation: 'album-spin 0.8s linear infinite',
-                    }}
-                  />
-                </div>
-              )}
-              <img
-                src={imageSrc}
-                // Decorative: the card carries the accessible name and the
-                // caption below repeats the file name.
-                alt=""
-                style={thumbFocusStyle(photo)}
-                className={`obs-thumb-crop w-full h-full object-cover transition-all duration-500 group-hover:scale-[1.03] ${
-                  isLoading ? 'opacity-0' : 'opacity-100'
-                }`}
-                decoding="async"
-                fetchPriority={index < 4 ? 'high' : undefined}
-                width={450}
-                height={450}
-                onLoad={handleImageLoad}
-                onError={handleImageError}
-              />
-            </>
-          )}
-          {hasError && (
-            isStandaloneVideo(photo) ? (
-              <div
-                data-testid="video-error-fallback"
-                className="absolute inset-0 flex items-center justify-center bg-[#141418]"
-              >
-                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#3a3a44] bg-[#222228]">
-                  <Play className="h-5 w-5 translate-x-0.5 fill-[#e9e4d9] text-[#e9e4d9]" />
-                </div>
-              </div>
-            ) : (
-              <div
-                className="absolute inset-0 flex items-center justify-center text-2xl"
-                style={{ color: 'var(--album-caption)' }}
-              >
-                ✕
-              </div>
-            )
-          )}
+          <PhotoThumbnail
+            photo={photo}
+            eager={index < 8}
+            fetchPriority={index < 4 ? 'high' : undefined}
+            width={450}
+            height={450}
+            fallbackVariant="compact"
+            imgClassName="transition-all duration-500 group-hover:scale-[1.03]"
+          />
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300 flex items-end justify-end p-1.5 invisible opacity-0 group-hover:visible group-hover:opacity-100">
             <span className="text-xs font-mono text-white/80">
               {String(index + 1).padStart(2, '0')}{' '}

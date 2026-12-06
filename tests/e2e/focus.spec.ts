@@ -121,7 +121,9 @@ test('an empty answer (no cached points at all) keeps #142’s fallback', async 
 
   await page.goto('/');
 
-  const first = page.locator('.obs-photo-card img').first();
+  // Pick a photo (.jpg): standalone videos intentionally center at 50% 50% (#231)
+  // and can sort first in a fresh checkout where demo-clip.mp4 has the newest mtime.
+  const first = page.locator('.obs-photo-card img[src*=".jpg"]').first();
   await expect(first).toBeVisible();
   await expect
     .poll(async () => first.evaluate((el) => getComputedStyle(el).objectPosition))

@@ -2,12 +2,10 @@
 
 import { Photo } from './types';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EyeOff, Trash2, RectangleHorizontal, Star, Play, ImageOff } from 'lucide-react';
+import { EyeOff, Trash2, RectangleHorizontal, Star, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
-import { useRetryingImage } from './useRetryingImage';
-import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { isStandaloneVideo, thumbFocusStyle } from '@/lib/thumbFocus';
+import { PhotoThumbnail } from './PhotoThumbnail';
 
 // Hover must "commit" for this long before we bother fetching a trailer —
 // avoids firing a request (and, on first view, an ffmpeg generation job)
@@ -51,22 +49,6 @@ export const PhotoCard = memo(function PhotoCard({
   showCaption = true,
   onNaturalDimensions,
 }: PhotoCardProps) {
-  const imageUrl = useMemo(
-    () => buildImageUrl(photo.path, 'thumbnail', photo.lastModified),
-    [photo.path, photo.lastModified],
-  );
-
-  // Temporary 503s (ffmpeg slot or sharp queue busy) must not park a card on
-  // "Failed to load" until a page reload — the hook throttles and retries (#98, #225).
-  const {
-    src: imageSrc,
-    isLoading,
-    hasError,
-    onLoad: handleImageLoad,
-    onError: handleImageError,
-    targetRef,
-  } = useRetryingImage(imageUrl, { eager: index < 8 });
-
   // ── Video hover preview ───────────────────────────────────────────────────
   // When this photo has a companion video (same filename stem), hovering —
   // or opening it — plays the actual source video (streamed, with Range
@@ -123,7 +105,6 @@ export const PhotoCard = memo(function PhotoCard({
     // control layer are siblings in a plain positioned box instead; the card
     // keeps `.obs-photo-card`, which the e2e specs select on.
     <div
-      ref={targetRef}
       className={cn('group relative', aspectClass, className)}
       onMouseEnter={armTrailer}
       onMouseLeave={disarmTrailer}
@@ -160,82 +141,38 @@ export const PhotoCard = memo(function PhotoCard({
         aria-hidden
       />
 
-      {hasError ? (
-        isStandaloneVideo(photo) ? (
-          <div
-            data-testid="video-error-fallback"
-            className="absolute inset-0 flex items-center justify-center bg-[#141418]"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#3a3a44] bg-[#222228]">
-              <Play className="h-5 w-5 translate-x-0.5 fill-[#e9e4d9] text-[#e9e4d9]" />
-            </div>
-          </div>
-        ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-black">
-            <ImageOff className="mb-2 h-6 w-6 text-[var(--obs-muted)]" aria-hidden />
-            <p className="max-w-full truncate font-mono text-xs text-[var(--obs-muted)]">{photo.name}</p>
-            <p className="mt-1 text-xs text-red-400">Не удалось загрузить</p>
-          </div>
-        )
-      ) : (
-        <>
-          {isLoading && (
-            <div className="absolute inset-0 animate-pulse bg-[var(--bg-card)]">
-              <div className="h-full w-full bg-gradient-to-br from-black/40 to-black/80" />
-            </div>
-          )}
-          <img
-            src={imageSrc}
-            // Decorative: the card is a named button and the caption right below
-            // repeats the same file name, so an alt here only makes a screen
-            // reader say the name twice (Lighthouse: image-redundant-alt).
-            alt=""
-            style={thumbFocusStyle(photo)}
+      <PhotoThumbnail
+        photo={photo}
+        eager={index < 8}
+        fetchPriority={index < 4 ? 'high' : undefined}
+        width={thumbnailSize}
+        height={thumbnailSize}
+        onNaturalDimensions={onNaturalDimensions}
+      >
+        {/* Hover preview: only mounted once hover has committed, so a quick
+            pass over the grid never triggers an /api/video-stream request. */}
+        {showTrailer && trailerUrl && (
+          <video
+            key={trailerUrl}
+            src={trailerUrl}
+            muted
+            loop
+            playsInline
+            autoPlay
+            preload="none"
+            aria-hidden
             className={cn(
-              'obs-thumb-crop absolute inset-0 h-full w-full object-cover transition-opacity duration-300',
-              isLoading ? 'opacity-0' : 'opacity-100',
+              'obs-thumb-crop absolute inset-0 h-full w-full object-cover transition-opacity duration-200',
+              trailerLoaded ? 'opacity-100' : 'opacity-0',
             )}
-            decoding="async"
-            fetchPriority={index < 4 ? 'high' : undefined}
-            width={thumbnailSize}
-            height={thumbnailSize}
-            onLoad={(e) => {
-              handleImageLoad();
-              if (
-                onNaturalDimensions &&
-                e.currentTarget.naturalWidth > 0 &&
-                e.currentTarget.naturalHeight > 0
-              ) {
-                onNaturalDimensions(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
-              }
+            onPlaying={() => setTrailerLoaded(true)}
+            onError={() => {
+              setTrailerFailed(true);
+              setTrailerLoaded(false);
             }}
-            onError={handleImageError}
           />
-          {/* Hover preview: only mounted once hover has committed, so a quick
-              pass over the grid never triggers an /api/video-stream request. */}
-          {showTrailer && trailerUrl && (
-            <video
-              key={trailerUrl}
-              src={trailerUrl}
-              muted
-              loop
-              playsInline
-              autoPlay
-              preload="none"
-              aria-hidden
-              className={cn(
-                'obs-thumb-crop absolute inset-0 h-full w-full object-cover transition-opacity duration-200',
-                trailerLoaded ? 'opacity-100' : 'opacity-0',
-              )}
-              onPlaying={() => setTrailerLoaded(true)}
-              onError={() => {
-                setTrailerFailed(true);
-                setTrailerLoaded(false);
-              }}
-            />
-          )}
-        </>
-      )}
+        )}
+      </PhotoThumbnail>
 
       {trailerUrl && !trailerFailed && (
         <div
