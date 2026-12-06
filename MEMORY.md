@@ -56,12 +56,14 @@
   `/home/andrew/github/1pgWebGallery` (`main`). Detached-копия из пула Kilo
   (`~/.local/share/kilo/worktree-pool/…/roasted-motorcycle`, `84d5dec`) — не наша,
   удаляет владелец.
-- **Чистка 2026-12-07 (фаза 2, частично):** удалены 4 влитых worktree (`mobile-sec`,
+- **Чистка 2026-12-07 (фаза 2, почти завершена):** удалены 4 влитых worktree (`mobile-sec`,
   `perf-302`, `photo-thumbnail`, `sec-251`), 4 локальные и 10 remote-веток, `.agents-runs/`,
   `.next/`, `test-results/`, `tsconfig.tsbuildinfo`, `.thumbs-v2/` в `public/demo-photos/`;
-  `git fetch --prune` оставил только `origin/main`, локальный `main` обновлён до `da5d9da`.
-  Остаток фазы 2 — legacy-файлы (см. «Открытые решения»).
-- **Следующий шаг:** закрыть остаток фазы 2, перезамерить Lighthouse и закрыть #302,
+  затем legacy-доки (`INSTALL.md`, `install.sh`, `MIGRATION.md`, `CHECKLIST.md`,
+  `PERFORMANCE.md`, `Obsidian_Theme/BRIEF*.md`), шаблоны `.claude`/`.cursor`/`.devcontainer`
+  и скиллы `apply-design*`. `git fetch --prune` оставил только `origin/main`, локальный
+  `main` обновлён до `da5d9da`. Остаток — решение по `ai/` (см. «Открытые решения»).
+- **Следующий шаг:** решить судьбу `ai/`-пайплайна, перезамерить Lighthouse и закрыть #302,
   решить по Vitest и branch protection.
 
 ## Проверки (baseline 2026-12-07)
@@ -147,13 +149,10 @@
   нерешённая задача; нужно до крупной новой логики (разбор §9 rewrite-vs-fix).
 - **Branch protection `main`** — отсутствует. ADR-0004 называет её надёжной защитой от
   прямого пуша; включение — в настройках репозитория (владелец).
-- **Фаза 2 — остаток legacy-файлов** (частично выполнена 2026-12-07: `.agents-runs/`,
-  worktrees и все влитые ветки уже удалены): `INSTALL.md` + `install.sh`, `MIGRATION.md`,
-  `CHECKLIST.md`, `PERFORMANCE.md`, `ai/inbox.md` + `ai/tasks/`,
-  `.claude/rules/security.md`, `.claude/settings.json`, `.cursor/rules/*`,
-  `.cursor/commands/security-audit.md`, `.devcontainer/`, `Obsidian_Theme/BRIEF*.md`,
-  `.agents/skills/apply-design/`, `.agents/skills/apply-design-v2/`. Удаление — только с
-  подтверждением владельца.
+- **Фаза 2 — остаток:** `ai/inbox.md` + `ai/tasks/`. Пайплайн ни разу не использовался, но на
+  него ссылаются ADR-0002, три места в `AGENTS.md`, комментарий в `opencode-triage.yml` и
+  четыре скилла (`process-inbox`, `perform-task`, `continue`, `commit-push`). Удаление требует
+  ADR, отменяющего ADR-0002, и правки этих файлов; решение владельца.
 
 ## Ключевые решения
 
