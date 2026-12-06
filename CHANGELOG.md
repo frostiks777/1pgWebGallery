@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.2](https://github.com/frostiks777/1pgWebGallery/compare/v1.18.1...v1.18.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **auth:** close mobile menu drawer before opening SecurityModal ([2cb2db1](https://github.com/frostiks777/1pgWebGallery/commit/2cb2db11bd1ca65fb63573e3b095cdda35614cab))
+* **auth:** close mobile menu drawer before opening SecurityModal ([fc85250](https://github.com/frostiks777/1pgWebGallery/commit/fc85250d3ffd8304be31b2d0c88089bf8e001e5f))
+
 ## [1.18.1](https://github.com/frostiks777/1pgWebGallery/compare/v1.18.0...v1.18.1) (2026-12-04)
 
 
