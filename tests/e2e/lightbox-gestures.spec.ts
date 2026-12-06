@@ -3,9 +3,13 @@ import { test, expect } from '@playwright/test';
 test.describe('Lightbox gestures, zoom, immersive mode & slideshow (#276)', () => {
   test('supports double-click zoom, reset with 0, Home/End, and slideshow toggle', async ({ page }) => {
     await page.goto('/');
-    const cards = page.locator('.obs-photo-card');
-    await expect(cards.first()).toBeVisible();
-    await cards.first().click();
+    // Pick a photo (.jpg) rather than demo-clip.mp4 so double-click zoom hits
+    // an <img> instead of a <video> overlay when demo-clip.mp4 sorts first by mtime.
+    const photoCard = page
+      .locator('.obs-photo-card', { has: page.locator('img[src*=".jpg"]') })
+      .first();
+    await expect(photoCard).toBeVisible();
+    await photoCard.click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();

@@ -10,7 +10,9 @@ import { test, expect } from '@playwright/test';
 test('masonry thumbnails crop above center', async ({ page }) => {
   await page.goto('/');
 
-  const img = page.locator('.obs-photo-card img').first();
+  // Select a photo (.jpg), not demo-clip.mp4 which intentionally centers its
+  // Play placeholder at 50% 50% (#231) and sorts first when its checkout mtime is newest.
+  const img = page.locator('.obs-photo-card img[src*=".jpg"]').first();
   await expect(img).toBeVisible();
 
   await expect
@@ -21,7 +23,9 @@ test('masonry thumbnails crop above center', async ({ page }) => {
 test('--thumb-focus is the only source of the offset', async ({ page }) => {
   await page.goto('/');
 
-  const img = page.locator('.obs-photo-card img').first();
+  // Select a photo (.jpg), not demo-clip.mp4 which intentionally centers its
+  // Play placeholder at 50% 50% (#231) and sorts first when its checkout mtime is newest.
+  const img = page.locator('.obs-photo-card img[src*=".jpg"]').first();
   await expect(img).toBeVisible();
 
   await page.evaluate(() => document.documentElement.style.setProperty('--thumb-focus', '0%'));
@@ -39,7 +43,7 @@ test('every layout uses the same crop class', async ({ page }) => {
   for (const layout of ['Masonry', 'Honeycomb', 'Minimal', 'Album', 'Justified', 'Editorial']) {
     await page.getByRole('button', { name: layout }).first().click();
 
-    const cropped = page.locator('main img.obs-thumb-crop').first();
+    const cropped = page.locator('main img.obs-thumb-crop[src*=".jpg"]').first();
     await expect(cropped).toBeVisible();
 
     await expect
