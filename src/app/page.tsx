@@ -13,8 +13,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { JustifiedLayout } from '@/components/gallery/JustifiedLayout';
-import { AuthGate } from '@/components/gallery/AuthGate';
-import { TimelineView, groupPhotosByMonth } from '@/components/gallery/TimelineView';
 import {
   GalleryChrome,
   GalleryCountRow,
@@ -40,6 +38,28 @@ const MinimalismLayout = dynamic(() => import('@/components/gallery/MinimalismLa
 const AlbumLayout = dynamic(() => import('@/components/gallery/AlbumLayout').then((m) => m.AlbumLayout));
 const EditorialLayout = dynamic(() => import('@/components/gallery/EditorialLayout').then((m) => m.EditorialLayout));
 const Lightbox = dynamic(() => import('@/components/gallery/Lightbox').then((m) => m.Lightbox), { ssr: false });
+// #302: AuthGate is only rendered when the password gate is active and locked,
+// and TimelineView only when a folder spans 2+ months — lazy-loading both keeps
+// them (and their icons/scrubber) out of the initial `/` bundle.
+const AuthGate = dynamic(() => import('@/components/gallery/AuthGate').then((m) => m.AuthGate), { ssr: false });
+const TimelineView = dynamic(() => import('@/components/gallery/TimelineView').then((m) => m.TimelineView), { ssr: false });
+
+function hasMultipleMonths(photos: Photo[]): boolean {
+  let firstKey: string | null = null;
+  for (const photo of photos) {
+    const rawDate = photo.lastModified ? new Date(photo.lastModified) : null;
+    const key =
+      rawDate !== null && !Number.isNaN(rawDate.getTime())
+        ? `${rawDate.getFullYear()}-${rawDate.getMonth()}`
+        : 'unknown';
+    if (firstKey === null) {
+      firstKey = key;
+    } else if (key !== firstKey) {
+      return true;
+    }
+  }
+  return false;
+}
 
 type SortOption = GallerySortOption;
 
@@ -1009,22 +1029,21 @@ export default function GalleryPage() {
   }, [layout, filteredPhotos, handlePhotoClick, handleHidePhoto, handleDeletePhoto, panoramaPaths, handleTogglePanorama, coverPaths, handleToggleCover]);
 
   const isDateSort = sortOption === 'date-desc' || sortOption === 'date-asc';
-  const timelineSections = useMemo(
-    () => (isDateSort ? groupPhotosByMonth(filteredPhotos) : []),
-    [isDateSort, filteredPhotos],
-  );
   // Folders already separate single-event shoots, so timeline grouping and the
   // right-edge scrubber only activate when a folder spans 2+ months.
-  const useTimeline = isDateSort && timelineSections.length >= 2;
+  const useTimeline = useMemo(
+    () => isDateSort && hasMultipleMonths(filteredPhotos),
+    [isDateSort, filteredPhotos],
+  );
 
   const renderLayout = useMemo(
     () =>
       useTimeline ? (
-        <TimelineView sections={timelineSections} renderSectionPhotos={renderLayoutFor} />
+        <TimelineView photos={filteredPhotos} renderSectionPhotos={renderLayoutFor} />
       ) : (
         renderLayoutFor(filteredPhotos)
       ),
-    [useTimeline, timelineSections, renderLayoutFor, filteredPhotos],
+    [useTimeline, renderLayoutFor, filteredPhotos],
   );
 
   const isAtRoot = currentPath === '';
