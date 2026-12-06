@@ -188,9 +188,8 @@ The whole directory is gitignored, and on the server it lives *outside* `release
   `ctx.session.get({sessionID}).location.directory` с кэшем (механизм появился в #50,
   в #42 был только фильтр по `event.location`, который на v2 ничего не отсекал). Первый
   резолв каждой сессии логируется, поэтому изменение формы location видно в логе.
-- `.claude/rules/security.md` and `.cursor/rules/00-security.mdc` are generic corporate-DLP
-  boilerplate copied from a template, not project policy. `.devcontainer/` likewise references a
-  `pre-commit` install that has no config in this repo — there are no git hooks to satisfy.
+- There are no git hooks in this repo. The generic `.claude/`/`.cursor/`/`.devcontainer/`
+  template scaffolding was removed; `.claude/CLAUDE.md` only imports `AGENTS.md`.
 
 ### Комментарии в коде
 

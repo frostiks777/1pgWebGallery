@@ -20,7 +20,6 @@ paths = [
   # Example / template files (deliberately contain placeholder names)
   '''\.env\.example''',
   # Documentation — examples only
-  '''\.cursor/commands/security-audit\.md''',
   '''README\.md''',
   '''DEPLOYMENT\.md''',
 ]
