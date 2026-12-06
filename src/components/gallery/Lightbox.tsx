@@ -24,7 +24,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
 import { useRetryingImage } from './useRetryingImage';
 import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { thumbFocusStyle } from '@/lib/thumbFocus';
+import { PhotoThumbnail } from './PhotoThumbnail';
 
 interface LightboxProps {
   photos: Photo[];
@@ -836,18 +836,15 @@ function LightboxContent({
                   goToIndex(i);
                 }
               }}
-              className={`h-10 w-10 shrink-0 overflow-hidden rounded-md transition-all duration-200 ${
+              className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-md transition-all duration-200 ${
                 i === index ? 'scale-110 ring-2 ring-[var(--amber)]' : 'opacity-50 hover:opacity-80'
               }`}
               aria-label={`Миниатюра ${photo.name}`}
             >
-              <img
-                src={buildImageUrl(photo.path, 'thumbnail', photo.lastModified)}
-                alt=""
-                style={thumbFocusStyle(photo)}
-                className="obs-thumb-crop h-full w-full object-cover"
-                loading="lazy"
+              <PhotoThumbnail
+                photo={photo}
                 fetchPriority="low"
+                fallbackVariant="compact"
               />
             </button>
           ))}

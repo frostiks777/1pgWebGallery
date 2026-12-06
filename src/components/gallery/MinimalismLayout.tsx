@@ -1,12 +1,10 @@
 'use client';
 
 import { Photo } from './types';
-import { EyeOff, Trash2, RectangleHorizontal, Star, Play } from 'lucide-react';
+import { EyeOff, Trash2, RectangleHorizontal, Star } from 'lucide-react';
 import { formatSyntheticMeta } from '@/lib/photo-meta';
 import { cn } from '@/lib/utils';
-import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { isStandaloneVideo, thumbFocusStyle } from '@/lib/thumbFocus';
-import { useRetryingImage } from './useRetryingImage';
+import { PhotoThumbnail } from './PhotoThumbnail';
 
 interface MinimalismLayoutProps {
   photos: Photo[];
@@ -17,14 +15,6 @@ interface MinimalismLayoutProps {
   onTogglePanorama?: (photo: Photo) => void;
   coverPaths?: string[];
   onToggleCover?: (photo: Photo) => void;
-}
-
-function thumbUrl(photo: Photo): string {
-  // Demo photos are bundled static files: they skip /api/images and its
-  // immutable URL versioning, and a dev-server reload is their cache invalidation.
-  return photo.path.startsWith('/demo-photos/')
-    ? photo.path
-    : buildImageUrl(photo.path, 'thumbnail', photo.lastModified);
 }
 
 function MinimalismRow({
@@ -48,18 +38,8 @@ function MinimalismRow({
   isCover?: boolean;
   onToggleCover?: (photo: Photo) => void;
 }) {
-  const {
-    src: imageSrc,
-    isLoading,
-    hasError,
-    onLoad: handleImageLoad,
-    onError: handleImageError,
-    targetRef,
-  } = useRetryingImage(thumbUrl(photo), { eager: index < 8 });
-
   return (
     <div
-      ref={targetRef}
       className={cn(
         'group relative grid cursor-pointer items-center gap-2 border-b border-[var(--rule)] py-2 font-mono text-xs sm:gap-3',
         'text-[var(--obs-muted)] transition-colors hover:text-[var(--amber)]',
@@ -82,33 +62,7 @@ function MinimalismRow({
       />
       <span className="tabular-nums tracking-[0.16em]">{String(index + 1).padStart(2, '0')}{' '}</span>
       <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[var(--r-sm)] border border-[var(--surface-border)] bg-black/20 md:h-14 md:w-14">
-        {hasError ? (
-          isStandaloneVideo(photo) ? (
-            <div
-              data-testid="video-error-fallback"
-              className="flex h-full w-full items-center justify-center bg-[#141418]"
-            >
-              <Play className="h-4 w-4 fill-[#e9e4d9] text-[#e9e4d9]" />
-            </div>
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-xs text-[var(--obs-muted)]">
-              ✕
-            </div>
-          )
-        ) : (
-          <img
-            src={imageSrc}
-            alt=""
-            style={thumbFocusStyle(photo)}
-            className={cn(
-              'obs-thumb-crop h-full w-full object-cover transition-opacity duration-300',
-              isLoading ? 'opacity-0' : 'opacity-100',
-            )}
-            decoding="async"
-            onLoad={handleImageLoad}
-            onError={handleImageError}
-          />
-        )}
+        <PhotoThumbnail photo={photo} eager={index < 8} fallbackVariant="compact" />
       </div>
       <span className="min-w-0 truncate tracking-[0.04em]">
         {photo.name}{' '}

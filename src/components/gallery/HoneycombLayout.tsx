@@ -2,10 +2,8 @@
 
 import { useMemo, useEffect, useState } from 'react';
 import { Photo } from './types';
-import { EyeOff, Trash2, RectangleHorizontal, Star, Play } from 'lucide-react';
-import { imageUrl as buildImageUrl } from '@/lib/imageUrl';
-import { isStandaloneVideo, thumbFocusStyle } from '@/lib/thumbFocus';
-import { useRetryingImage } from './useRetryingImage';
+import { EyeOff, Trash2, RectangleHorizontal, Star } from 'lucide-react';
+import { PhotoThumbnail } from './PhotoThumbnail';
 
 interface HoneycombLayoutProps {
   photos: Photo[];
@@ -59,19 +57,8 @@ function HoneycombCard({
   isCover?: boolean;
   onToggleCover?: (photo: Photo) => void;
 }) {
-  const thumbnailUrl = buildImageUrl(photo.path, 'thumbnail', photo.lastModified);
-  const {
-    src: imageSrc,
-    isLoading,
-    hasError,
-    onLoad: handleImageLoad,
-    onError: handleImageError,
-    targetRef,
-  } = useRetryingImage(thumbnailUrl, { eager: index < 8 });
-
   return (
     <div
-      ref={targetRef}
       className="honeycomb-tile group absolute cursor-pointer"
       style={{
         left: x + 12,
@@ -95,36 +82,12 @@ function HoneycombCard({
           onClick={() => onPhotoClick(photo, index)}
           className="absolute inset-0 z-[1] cursor-pointer"
         />
-        {hasError ? (
-          isStandaloneVideo(photo) ? (
-            <div
-              data-testid="video-error-fallback"
-              className="flex h-full w-full items-center justify-center bg-[#141418]"
-            >
-              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#3a3a44] bg-[#222228]">
-                <Play className="h-5 w-5 translate-x-0.5 fill-[#e9e4d9] text-[#e9e4d9]" />
-              </div>
-            </div>
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-black/80 text-xl text-white/60">
-              ✕
-            </div>
-          )
-        ) : (
-          <img
-            src={imageSrc}
-            // Decorative: the tile is a named button; the file name is in
-            // its aria-label already.
-            alt=""
-            style={thumbFocusStyle(photo)}
-            className={`obs-thumb-crop h-full w-full object-cover bg-black transition-opacity duration-300 ${
-              isLoading ? 'opacity-0' : 'opacity-100'
-            }`}
-            decoding="async"
-            onLoad={handleImageLoad}
-            onError={handleImageError}
-          />
-        )}
+        <PhotoThumbnail
+          photo={photo}
+          eager={index < 8}
+          fallbackVariant="compact"
+          imgClassName="bg-black"
+        />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
         <div className="absolute left-1/2 top-4 z-10 flex -translate-x-1/2 gap-1">
           {onHidePhoto && (
