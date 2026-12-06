@@ -119,7 +119,7 @@ Skip the `.env.local` step entirely to explore the bundled demo photos.
 
 ### Environment variables
 
-All seventeen variables the app reads, with the defaults baked into the code.
+All nineteen variables the app reads, with the defaults baked into the code.
 [`.env.example`](./.env.example) lists the same set with inline comments.
 
 | Variable | Default | Purpose |
@@ -129,6 +129,8 @@ All seventeen variables the app reads, with the defaults baked into the code.
 | `WEBDAV_PASSWORD` | — | WebDAV password or app token |
 | `PHOTOS_DIR` | `/Photos` | Folder inside the WebDAV account holding the photos |
 | `WEBDAV_LOGON_PASSWORD` | — | Gallery password gate. Empty → gallery is open |
+| `AUTH_RP_ID` | derived from `Host` | WebAuthn relying-party ID (domain, no port). Empty → derived from the request |
+| `AUTH_ORIGIN` | derived from request | WebAuthn origin, e.g. `https://gallery.example.com`. Empty → derived from the request |
 | `WEBDAV_COLOCATED_CACHE` | `true` | Write thumbnails to a `.thumbs-v2/` folder next to the photos on WebDAV. Set `false` to keep them local only |
 | `COLOCATED_THUMBS_DIR` | `.thumbs-v2` | Name of that co-located folder |
 | `CACHE_DIR` | `<cwd>/.data` | Local cache and per-folder settings: flat `*.webp` thumbnails, `dir-meta/`, `focus/`, `transcoded/` — see the warning below |
@@ -326,10 +328,8 @@ On a laptop the specs can time out on a cold start even though the app itself is
 `rsync --delete` will destroy your gallery settings on the next deploy.
 
 Step-by-step setup — server prerequisites, Nginx, SSL, systemd and one-time CI configuration —
-is in **[DEPLOYMENT.md](./DEPLOYMENT.md)** (the actual, CI-first path: [§10](./DEPLOYMENT.md#10-cicd-github-actions)).
-**[INSTALL.md](./INSTALL.md)** is legacy: it describes the old server-side build and is superseded
-by DEPLOYMENT.md §10. **[CHECKLIST.md](./CHECKLIST.md)** is a historical local checklist, not a
-post-deploy verification step.
+is in **[DEPLOYMENT.md](./DEPLOYMENT.md)** (the actual, CI-first path:
+[§10](./DEPLOYMENT.md#10-cicd-github-actions)).
 
 ---
 
@@ -395,21 +395,17 @@ Worth knowing:
 
 | Document | What's in it |
 |---|---|
-| [INSTALL.md](./INSTALL.md) | Legacy: historical server-side install on Ubuntu 22 (superseded by DEPLOYMENT.md §10) |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Nginx, SSL, systemd, CI/CD setup, health monitoring |
-| [PERFORMANCE.md](./PERFORMANCE.md) | Legacy: historical optimisation notes; current numbers come from the CI audit/Lighthouse workflow |
-| [MIGRATION.md](./MIGRATION.md) | Legacy: old → unified image endpoint migration guide (history only) |
-| [CHECKLIST.md](./CHECKLIST.md) | Legacy: historical local checklist (pre-CI) |
 | [AGENTS.md](./AGENTS.md) | Guide for AI agents working in this repository |
 | [MEMORY.md](./MEMORY.md) | Project state between sessions |
 | [CONTEXT.md](./CONTEXT.md) | Domain glossary |
 | [CHANGELOG.md](./CHANGELOG.md) | Release history (maintained by release-please) |
 | [docs/adr/](./docs/adr/README.md) | Architecture decision records |
 
-> On the performance claims: `PERFORMANCE.md` describes applied optimisations and its own
-> *expected* gains. The percentage figures that used to sit in this README were projections,
-> not measurements — no benchmark for them is recorded in the repository, so they are gone.
-> The audit workflow produces real Lighthouse reports as artifacts if you want current numbers.
+> On the performance claims: the percentage figures that used to sit in this README were
+> projections, not measurements — no benchmark for them is recorded in the repository, so they
+> are gone. The audit workflow produces real Lighthouse reports as artifacts if you want current
+> numbers.
 
 ---
 
@@ -460,8 +456,6 @@ MIT — see [LICENSE](./LICENSE).
 повторяющиеся OOM-киллы на машине с ~800 МБ RAM.
 
 Подробнее: [DEPLOYMENT.md](./DEPLOYMENT.md) (развёртывание, CI-first установка — §10),
-[INSTALL.md](./INSTALL.md) (легаси: устаревшая серверная сборка),
-[PERFORMANCE.md](./PERFORMANCE.md) (легаси: исторические оптимизации),
 [AGENTS.md](./AGENTS.md) (правила работы для агентов).
 
 ---

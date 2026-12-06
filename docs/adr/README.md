@@ -55,8 +55,9 @@
 | # | Заголовок | Статус | Дата |
 |---|---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-09-28 |
-| [0002](0002-hybrid-task-tracking.md) | Гибридный трекинг задач: `ai/tasks` + GitHub Issues | Accepted (правка 2026-10-21; примечание 2026-12-02) | 2026-09-28 |
+| [0002](0002-hybrid-task-tracking.md) | Гибридный трекинг задач: `ai/tasks` + GitHub Issues | Superseded by [0007](0007-github-issues-as-sole-tracker.md) | 2026-09-28 |
 | [0003](0003-ci-lint-and-build.md) | CI: lint (изначально non-blocking) + build, без e2e | Accepted (поправки 2026-10-15, 2026-12-01, 2026-12-02) | 2026-09-28 |
 | [0004](0004-agent-workflows-in-github-actions.md) | Агент в GitHub Actions: `/oc`, триаж, ревью, аудит | Amended (2026-10-15 ×2, 2026-10-27 ×2, 2026-12-02) | 2026-10-13 |
 | [0005](0005-bun-only-package-manager.md) | bun — единственный пакетный менеджер, npm запрещён через `devEngines` | Accepted (поправка 2026-12-02) | 2026-10-15 |
 | [0006](0006-video-poster-pipeline.md) | Постер из видео: файл на диск, первый ключевой кадр ffmpeg | Accepted (поправка 2026-12-02) | 2026-10-16 |
+| [0007](0007-github-issues-as-sole-tracker.md) | GitHub Issues — единственный трекер задач | Accepted | 2026-12-07 |

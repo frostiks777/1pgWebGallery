@@ -70,8 +70,8 @@ Ordered gate: **lint → typecheck → build → e2e**, details in `.agents/shar
   to `MODERN_BROWSERSLIST_TARGET` (`chrome 111`, `edge 111`, `firefox 111`, `safari 16.4`), while
   `last 2 Safari versions` resolves to `safari 26.x`, which makes Turbopack/SWC fall back to ES5
   and miscompile `??` into an undeclared `_ref` (`a933d36`). "Dynamic filesystem access causes tracing of the whole project" warnings do **not** occur on the version CI and prod build from (Next 16.1.3, per `bun.lock`) — the "11 baseline warnings" these docs used to list were an artifact of `npm` resolving a different Next (#36). On a newer Next inside the `^16.1.1` range they do appear; then annotate the `fs.*Sync` call with `/*turbopackIgnore: true*/` **on its argument** rather than letting tracing balloon the bundle. Note the flip side: an annotated path stops being swept into the bundle for free, so anything the app must ship at runtime (e.g. `public/logo.svg`) has to be named in `outputFileTracingIncludes` in `next.config.ts`.
-- `bun run test:e2e` — **работает локально**: канонический baseline — **72 passed, ~1.4 мин**
-  (2026-12-02, 21 спека в `tests/e2e/`); единственный источник числа — `.agents/shared/checks.md`
+- `bun run test:e2e` — **работает локально**: канонический baseline — **82 passed, ~1.1 мин**
+  (2026-12-07, 27 спек в `tests/e2e/`); единственный источник числа — `.agents/shared/checks.md`
   (шаг 4). Playwright: `retries: 2`, `baseURL: http://localhost:3100`. Прежний провал «таймаут
   30 с, а приложение живое» был не в тестах, а в `playwright.config.ts`: `baseURL` был
   `http://127.0.0.1:3100`, а Next 16 не пускает dev-ресурсы (клиентские чанки, HMR-сокет) с
@@ -107,10 +107,10 @@ Ordered gate: **lint → typecheck → build → e2e**, details in `.agents/shar
   back to it when `localStorage` is empty or invalid and uses it for the server snapshot
   (`server: 'justified'` in `src/app/page.tsx`); `VALID_OBSIDIAN_MODES` only validates a
   stored value.
-- `src/app/api/*/route.ts` — 14 routes: `photos`, `folders`, `images` (+ `images/generate` for the
+- `src/app/api/*/route.ts` — 16 routes: `photos`, `folders`, `images` (+ `images/generate` for the
   batch thumbnail job), `photos/delete`, `hidden`, `panoramas`, `covers`, `focus` (per-photo crop
-  focus derived from a thumbnail), `auth`, `health` (public WebDAV probe), `webdav/test`,
-  `video-stream`, `video-transcode` (nightly HEVC→H.264 batch).
+  focus derived from a thumbnail), `auth`, `auth/totp`, `auth/passkey`, `health` (public WebDAV
+  probe), `webdav/test`, `video-stream`, `video-transcode` (nightly HEVC→H.264 batch).
 - `src/lib/` — `webdav.ts` (client + listing), `videoExt.ts`, `ffmpeg.ts`, `auth.ts`, `dir-meta.ts`,
   `focus.ts`, `transcodePaths.ts`.
 - `src/proxy.ts` — **not** `middleware.ts`; Next.js 16 renamed the file and the export. It
@@ -168,9 +168,10 @@ The whole directory is gitignored, and on the server it lives *outside* `release
   prompts. Keep new UI text in Russian; the e2e specs select on it (`getByLabel('Закрыть')`).
 - Card/element classes and CSS variables are `obs-`-prefixed (`.obs-photo-card`, `--obs-muted`) —
   the Playwright specs depend on that class name.
-- `.env.example` lists all **17** environment variables the app reads, including
-  `WEBDAV_LOGON_PASSWORD`, `API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_AUTH_RATE_LIMIT` (default 10,
-  the separate per-IP throttle for `POST /api/auth` in `src/proxy.ts`), `API_RATE_WINDOW`,
+- `.env.example` lists all **19** environment variables the app reads, including
+  `WEBDAV_LOGON_PASSWORD`, `AUTH_RP_ID`/`AUTH_ORIGIN` (optional WebAuthn overrides; empty →
+  derived from the request Host), `API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_AUTH_RATE_LIMIT`
+  (default 10, the separate per-IP throttle for `POST /api/auth` in `src/proxy.ts`), `API_RATE_WINDOW`,
   `API_RATE_MAP_MAX`, `WEBDAV_COLOCATED_CACHE`, `COLOCATED_THUMBS_DIR`, `CACHE_DIR`,
   `VIDEO_PREVIEW_MAX_MB`, and the three timeout vars.
 - `telegram-bot/` is a **personal, mostly-local** helper (bot bridge for approvals/notifications, zero
@@ -187,9 +188,8 @@ The whole directory is gitignored, and on the server it lives *outside* `release
   `ctx.session.get({sessionID}).location.directory` с кэшем (механизм появился в #50,
   в #42 был только фильтр по `event.location`, который на v2 ничего не отсекал). Первый
   резолв каждой сессии логируется, поэтому изменение формы location видно в логе.
-- `.claude/rules/security.md` and `.cursor/rules/00-security.mdc` are generic corporate-DLP
-  boilerplate copied from a template, not project policy. `.devcontainer/` likewise references a
-  `pre-commit` install that has no config in this repo — there are no git hooks to satisfy.
+- There are no git hooks in this repo. The generic `.claude/`/`.cursor/`/`.devcontainer/`
+  template scaffolding was removed; `.claude/CLAUDE.md` only imports `AGENTS.md`.
 
 ### Комментарии в коде
 
@@ -225,12 +225,11 @@ gets it live from there.
 
 ## AI-assisted development cycle
 
-Task tracking is hybrid: small mechanical work → `ai/inbox.md` → `ai/tasks/<date>/<slug>/`
-(`task.md` + `state.yaml`), driven by `process-inbox` / `perform-task` / `continue`; large work →
-GitHub Issue first. All state lives in this repo's own git history. **The inbox/task pipeline has
-not been used in this repo in practice** — `git log` over `ai/tasks/` shows only the initial
-scaffolding, `ai/tasks/` holds no task directories today, and real work went through issues; treat
-the mechanics below as available, but not the default path.
+GitHub Issues is the only task tracker ([ADR-0007](docs/adr/0007-github-issues-as-sole-tracker.md)).
+Small mechanical work may be done without an issue; large features and bugs go to an Issue first.
+All state lives in this repo's own git history. The former local queue
+(`ai/inbox.md` → `ai/tasks/` and its skills) was removed on 2026-12-07: it never produced a task,
+and two parallel backlogs only created routing overhead.
 
 ### Один checkout на сессию — это больше не так
 
@@ -244,8 +243,8 @@ the mechanics below as available, but not the default path.
 | `/home/andrew/github/1pgWebGallery` | `main` | Основной checkout: мержи, правки в `main`, чтение |
 | `/home/andrew/github/1pgWebGallery-<slug>` | `feat/...` | Task-worktree под задачу (`<repo>-<slug>`); удаляется после мержа |
 
-`git worktree list` сейчас показывает и чужие копии: `1pgWebGallery-sec-251` (ветка влита, PR #255
-закрыт) и detached-копию пула Kilo — не переключай в них ветки и не удаляй их.
+`git worktree list` может показывать detached-копию пула Kilo — она не наша: не переключай в ней
+ветки и не удаляй её.
 
 Правила, которые это влечёт:
 
@@ -284,25 +283,13 @@ the mechanics below as available, but not the default path.
 Открытый PR — исключение: его worktree живёт до мержа. Ветку release-please можно удалять
 после мержа релизного PR — бот пересоздаст её к следующему релизу.
 
-If the inbox pipeline is used:
-
-- Route first: a large feature or bug (public API/UX, `.data` format, > ~2 files) goes to a
-  GitHub Issue instead — see `## Agent behavior`. The inbox/task queue is for small, mechanical work.
-  An approved plan is not an exception: it is split into atomic issues **before** the first
-  edit, one issue per verifiable change (`## Agent behavior` → «One issue, one change»).
-- Note what needs doing in `ai/inbox.md`, in your own words.
-- `.agents/skills/process-inbox/SKILL.md` → task dirs under `ai/tasks/<date>/<slug>/`
-  (`task.md` + `state.yaml`).
-- `.agents/skills/perform-task/SKILL.md` → implements exactly one task: change, self-review the full
-  diff against `## Acceptance`, run `.agents/shared/checks.md`, commit, mark done or honestly blocked.
-  Inside a task, run the process skills in order: `interview` → `plan` → (`ponytail`) → (`tdd`) →
-  `verify` → `commit-push` (see `## Agent skills`).
-- `.agents/skills/continue/SKILL.md` → drains the queue (in-progress → oldest `todo` → process inbox).
-- `git log`/`blame` over `ai/tasks/` is the record of what the AI did and why.
+An approved plan is not an exception: split it into atomic issues **before** the first edit — one
+issue per verifiable change (`## Agent behavior` → «One issue, one change»). A large feature or bug
+(public API/UX, `.data` format, > ~2 files) always gets an issue first.
 
 ## Agent skills
 
-89 skill directories live in `.agents/skills/` — project process skills plus upstream sets
+84 skill directories live in `.agents/skills/` — project process skills plus upstream sets
 (mattpocock/skills, tech-leads-club and others). `skills-lock.json` only pins **38** of them, all
 `source: mattpocock/skills`; it is **not** a full manifest of the directory. Skills are loaded by
 the `skill` tool through their `description` frontmatter. Only `.agents/skills/` is used — not
@@ -323,9 +310,8 @@ Project process skills, in the order they run:
 - `telegram-bridge` — personal Telegram approvals (see `## Notifications`).
 
 To add a skill: create `.agents/skills/<name>/SKILL.md` with YAML frontmatter (`name` must
-equal the directory name, `description` is the trigger). `apply-design` and
-`apply-design-v2` are inherited from the course project and do not apply here — they carry a
-banner saying so; delete them in the cleanup phase.
+equal the directory name, `description` is the trigger). The inherited course-project
+`apply-design` skills were removed in the 2026-12-07 cleanup.
 
 ## Агент в GitHub Actions
 
@@ -455,10 +441,10 @@ Keep messages short, in Russian, no secrets.
 
 ## Agent behavior
 
-- **Task routing (hybrid):** small, mechanical work → `ai/inbox.md` → `ai/tasks/` (see
-  `## AI-assisted development cycle`). Large features and bugs, or anything touching the public
-  API, top-level UI behavior, or the `.data` format → GitHub Issue first (`gh issue create`,
-  labels from `docs/agents/triage-labels.md`); put `(#NN)` in the commit message as a
+- **Task routing:** GitHub Issues is the only tracker (ADR-0007); there is no `ai/` queue.
+  Small mechanical work may skip the tracker. Large features and bugs, or anything touching the
+  public API, top-level UI behavior, or the `.data` format → GitHub Issue first (`gh issue
+  create`, labels from `docs/agents/triage-labels.md`); put `(#NN)` in the commit message as a
   cross-reference and put `Closes #NN` on its own line in the PR body — GitHub closes the
   issue when the PR is merged, and shows the PR as linked on the issue. `(#NN)` alone never
   closes anything. Single-line mechanical fixes may skip both.
@@ -479,14 +465,14 @@ Keep messages short, in Russian, no secrets.
 - All user-facing strings stay Russian; the e2e specs select on them.
 - `git push` to `main` deploys to production — don't push without a green local verify.
 
-## Known baseline issues (verified 2026-12-02 — not caused by your change)
+## Known baseline issues (verified 2026-12-07 — not caused by your change)
 
 - `bun run lint` — **0 ошибок**. Прежние 9 `react-hooks/set-state-in-effect` починены коммитом
   `8a922af` (#12) — эффекты перестроены, правило не подавлено. `continue-on-error` у шага
   Lint в `ci.yml` снят 2026-10-15, линт в CI блокирующий (ADR-0003).
 - `bunx tsc --noEmit` — **0 ошибок**: прежние 2 TS2345 в `src/app/api/video-stream/route.ts`
   починены коммитом `4370e29` (#11).
-- `bun run test:e2e` — **зелёный локально**: **72 passed, ~1.4 мин** (2026-12-02; 21 спека в
+- `bun run test:e2e` — **зелёный локально**: **82 passed, ~1.1 мин** (2026-12-07; 27 спек в
   `tests/e2e/`). Прежний блокер «не гоняем на ноутбуке» снят: причина была в `baseURL:
   127.0.0.1` вместо `localhost` (#13, закрыт). Остаточный флак первого прогона на холодной
   машине — известное ограничение, записано в `.agents/shared/checks.md`; в CI e2e не возвращаем.
