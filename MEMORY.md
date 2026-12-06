@@ -42,7 +42,7 @@
   ленивые раскладки и `Lightbox` (стартовый JS `/` −45,1 KB gz); Immersive Fluid UI
   (этапы 1–3); сортировка по папкам; full-site auth gate, TOTP и Passkeys/WebAuthn;
   единый `PhotoThumbnail`.
-- **Трекер:** 0 открытых issue; открыт PR #306 (фаза 2, ждёт ревью/мержа). #302 закрыт
+- **Трекер:** 0 открытых issue; PR #306 (фаза 2) влит. #302 закрыт
   2026-12-07 после повторного аудита (run `47710140500`): perf 95/100, прежняя регрессия
   не воспроизводится. Агентский бэклог M0–M3 закрыт: #204 COMPLETED, #184 NOT_PLANNED,
   #251–#254 закрыты PR #255, план документации #258–#266 закрыт.
@@ -62,8 +62,8 @@
   скиллы `apply-design*` и `ai/`-пайплайн (`inbox`, `tasks`, `process-inbox`/`perform-task`/
   `continue`). `git fetch --prune` оставил только `origin/main`, локальный `main` обновлён до
   `da5d9da`. Фаза 2 завершена; ADR-0002 переведён в Superseded by ADR-0007.
-- **Следующий шаг:** смержить PR #306, решить по Vitest и branch protection, обновить GitHub
-  Actions (Node 20 deprecation).
+- **Следующий шаг:** решить по Vitest и branch protection, обновить GitHub Actions (Node 20
+  deprecation).
 
 ## Проверки (baseline 2026-12-07)
 
