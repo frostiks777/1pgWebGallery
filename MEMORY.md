@@ -42,12 +42,10 @@
   ленивые раскладки и `Lightbox` (стартовый JS `/` −45,1 KB gz); Immersive Fluid UI
   (этапы 1–3); сортировка по папкам; full-site auth gate, TOTP и Passkeys/WebAuthn;
   единый `PhotoThumbnail`.
-- **Трекер:** 0 открытых PR, **1 открытый issue —
-  [#302](https://github.com/frostiks777/1pgWebGallery/issues/302)** (Lighthouse perf 58/100,
-  2026-12-06). Пункт про неиспользуемый JS частично закрыт PR #304; остальное —
-  хост/ложные диагнозы, нужен повторный замер. Агентский бэклог M0–M3 закрыт:
-  #204 COMPLETED, #184 NOT_PLANNED, #251–#254 закрыты PR #255, план документации
-  #258–#266 закрыт.
+- **Трекер:** 0 открытых issue; открыт PR #306 (фаза 2, ждёт ревью/мержа). #302 закрыт
+  2026-12-07 после повторного аудита (run `47710140500`): perf 95/100, прежняя регрессия
+  не воспроизводится. Агентский бэклог M0–M3 закрыт: #204 COMPLETED, #184 NOT_PLANNED,
+  #251–#254 закрыты PR #255, план документации #258–#266 закрыт.
 - **Прод:** https://ap-p-g.duckdns.org/ — одна Ubuntu-машина; деплой `v1.18.3` (`da5d9da`) —
   success, `/api/health` — 200 `{"status":"ok","webdav":"ok"}` (2026-12-07). Бокс ~823 МБ RAM,
   1 ядро (по записям ADR-0006/плана A; в комментарии #55 от 2026-12-02 видно 922/1830 МБ —
@@ -64,7 +62,8 @@
   скиллы `apply-design*` и `ai/`-пайплайн (`inbox`, `tasks`, `process-inbox`/`perform-task`/
   `continue`). `git fetch --prune` оставил только `origin/main`, локальный `main` обновлён до
   `da5d9da`. Фаза 2 завершена; ADR-0002 переведён в Superseded by ADR-0007.
-- **Следующий шаг:** перезамерить Lighthouse и закрыть #302, решить по Vitest и branch protection.
+- **Следующий шаг:** смержить PR #306, решить по Vitest и branch protection, обновить GitHub
+  Actions (Node 20 deprecation).
 
 ## Проверки (baseline 2026-12-07)
 
@@ -74,7 +73,7 @@
 | `bunx tsc --noEmit` | **0 ошибок** (на `.next` от той же сборки; см. ловушку ниже) |
 | `bun run build` | **успех**, Next.js **16.1.3** = `bun.lock`; сеть не нужна (шрифты локальные, A0.4) |
 | `bun run test:e2e` | **82 passed** (2026-12-07, **1,1 мин**; Playwright сам поднимает `next dev` на :3100) |
-| Lighthouse, #302 | perf **58/100** (2026-12-06; ждёт перезамера после #304), a11y **100/100**, best-practices **100/100**, SEO n/a (намеренный `noindex`) |
+| Lighthouse, run `47710140500` | perf **95/100**, a11y **100/100**, best-practices **100/100**, SEO n/a (намеренный `noindex`); TBT 130 мс, LCP 2.7 с (2026-12-06, после #304) |
 | `bun run test:plugin-smoke` | **PASS** (2026-12-07, прогон после чистки) |
 
 - `npm`/`npx` в репозитории запрещены (`EBADDEVENGINES`, #36, ADR-0005): только
@@ -151,6 +150,8 @@
 - **Фаза 2 завершена 2026-12-07:** удалены worktrees, влитые ветки, `.agents-runs/`,
   legacy-доки, чужие шаблоны, `apply-design*` и `ai/`-пайплайн. Открытых legacy-файлов нет;
   ADR-0002 переведён в Superseded by ADR-0007.
+- **GitHub Actions Node 20 deprecation:** `checkout@v4`, `cache@v4`, `upload-artifact@v4` и
+  `download-artifact@v4` пока работают на Node 20; обновить actions отдельной задачей.
 
 ## Ключевые решения
 
