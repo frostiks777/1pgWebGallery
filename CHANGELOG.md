@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.3](https://github.com/frostiks777/1pgWebGallery/compare/v1.18.2...v1.18.3) (2026-12-06)
+
+
+### Performance Improvements
+
+* **bundle:** lazy-load AuthGate and TimelineView on initial load ([#302](https://github.com/frostiks777/1pgWebGallery/issues/302)) ([adc0b41](https://github.com/frostiks777/1pgWebGallery/commit/adc0b413e3ed6665098b077ba1b2317d84f46b88))
+* **bundle:** lazy-load AuthGate and TimelineView on initial load ([#302](https://github.com/frostiks777/1pgWebGallery/issues/302)) ([355b0e5](https://github.com/frostiks777/1pgWebGallery/commit/355b0e549c79facb9d6e995197d63027460ff600))
+
 ## [1.18.2](https://github.com/frostiks777/1pgWebGallery/compare/v1.18.1...v1.18.2) (2026-12-04)
 
 
