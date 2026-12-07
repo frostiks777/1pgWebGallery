@@ -119,7 +119,7 @@ Skip the `.env.local` step entirely to explore the bundled demo photos.
 
 ### Environment variables
 
-All seventeen variables the app reads, with the defaults baked into the code.
+All nineteen variables the app reads, with the defaults baked into the code.
 [`.env.example`](./.env.example) lists the same set with inline comments.
 
 | Variable | Default | Purpose |
@@ -129,6 +129,8 @@ All seventeen variables the app reads, with the defaults baked into the code.
 | `WEBDAV_PASSWORD` | — | WebDAV password or app token |
 | `PHOTOS_DIR` | `/Photos` | Folder inside the WebDAV account holding the photos |
 | `WEBDAV_LOGON_PASSWORD` | — | Gallery password gate. Empty → gallery is open |
+| `AUTH_RP_ID` | derived from `Host` | WebAuthn relying-party ID (domain, no port). Empty → derived from the request |
+| `AUTH_ORIGIN` | derived from request | WebAuthn origin, e.g. `https://gallery.example.com`. Empty → derived from the request |
 | `WEBDAV_COLOCATED_CACHE` | `true` | Write thumbnails to a `.thumbs-v2/` folder next to the photos on WebDAV. Set `false` to keep them local only |
 | `COLOCATED_THUMBS_DIR` | `.thumbs-v2` | Name of that co-located folder |
 | `CACHE_DIR` | `<cwd>/.data` | Local cache and per-folder settings: flat `*.webp` thumbnails, `dir-meta/`, `focus/`, `transcoded/` — see the warning below |

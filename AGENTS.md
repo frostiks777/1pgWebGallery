@@ -70,8 +70,8 @@ Ordered gate: **lint → typecheck → build → e2e**, details in `.agents/shar
   to `MODERN_BROWSERSLIST_TARGET` (`chrome 111`, `edge 111`, `firefox 111`, `safari 16.4`), while
   `last 2 Safari versions` resolves to `safari 26.x`, which makes Turbopack/SWC fall back to ES5
   and miscompile `??` into an undeclared `_ref` (`a933d36`). "Dynamic filesystem access causes tracing of the whole project" warnings do **not** occur on the version CI and prod build from (Next 16.1.3, per `bun.lock`) — the "11 baseline warnings" these docs used to list were an artifact of `npm` resolving a different Next (#36). On a newer Next inside the `^16.1.1` range they do appear; then annotate the `fs.*Sync` call with `/*turbopackIgnore: true*/` **on its argument** rather than letting tracing balloon the bundle. Note the flip side: an annotated path stops being swept into the bundle for free, so anything the app must ship at runtime (e.g. `public/logo.svg`) has to be named in `outputFileTracingIncludes` in `next.config.ts`.
-- `bun run test:e2e` — **работает локально**: канонический baseline — **72 passed, ~1.4 мин**
-  (2026-12-02, 21 спека в `tests/e2e/`); единственный источник числа — `.agents/shared/checks.md`
+- `bun run test:e2e` — **работает локально**: канонический baseline — **82 passed, ~1.1 мин**
+  (2026-12-07, 27 спек в `tests/e2e/`); единственный источник числа — `.agents/shared/checks.md`
   (шаг 4). Playwright: `retries: 2`, `baseURL: http://localhost:3100`. Прежний провал «таймаут
   30 с, а приложение живое» был не в тестах, а в `playwright.config.ts`: `baseURL` был
   `http://127.0.0.1:3100`, а Next 16 не пускает dev-ресурсы (клиентские чанки, HMR-сокет) с
@@ -107,10 +107,10 @@ Ordered gate: **lint → typecheck → build → e2e**, details in `.agents/shar
   back to it when `localStorage` is empty or invalid and uses it for the server snapshot
   (`server: 'justified'` in `src/app/page.tsx`); `VALID_OBSIDIAN_MODES` only validates a
   stored value.
-- `src/app/api/*/route.ts` — 14 routes: `photos`, `folders`, `images` (+ `images/generate` for the
+- `src/app/api/*/route.ts` — 16 routes: `photos`, `folders`, `images` (+ `images/generate` for the
   batch thumbnail job), `photos/delete`, `hidden`, `panoramas`, `covers`, `focus` (per-photo crop
-  focus derived from a thumbnail), `auth`, `health` (public WebDAV probe), `webdav/test`,
-  `video-stream`, `video-transcode` (nightly HEVC→H.264 batch).
+  focus derived from a thumbnail), `auth`, `auth/totp`, `auth/passkey`, `health` (public WebDAV
+  probe), `webdav/test`, `video-stream`, `video-transcode` (nightly HEVC→H.264 batch).
 - `src/lib/` — `webdav.ts` (client + listing), `videoExt.ts`, `ffmpeg.ts`, `auth.ts`, `dir-meta.ts`,
   `focus.ts`, `transcodePaths.ts`.
 - `src/proxy.ts` — **not** `middleware.ts`; Next.js 16 renamed the file and the export. It
@@ -168,9 +168,10 @@ The whole directory is gitignored, and on the server it lives *outside* `release
   prompts. Keep new UI text in Russian; the e2e specs select on it (`getByLabel('Закрыть')`).
 - Card/element classes and CSS variables are `obs-`-prefixed (`.obs-photo-card`, `--obs-muted`) —
   the Playwright specs depend on that class name.
-- `.env.example` lists all **17** environment variables the app reads, including
-  `WEBDAV_LOGON_PASSWORD`, `API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_AUTH_RATE_LIMIT` (default 10,
-  the separate per-IP throttle for `POST /api/auth` in `src/proxy.ts`), `API_RATE_WINDOW`,
+- `.env.example` lists all **19** environment variables the app reads, including
+  `WEBDAV_LOGON_PASSWORD`, `AUTH_RP_ID`/`AUTH_ORIGIN` (optional WebAuthn overrides; empty →
+  derived from the request Host), `API_SECRET_TOKEN`, `API_RATE_LIMIT`, `API_AUTH_RATE_LIMIT`
+  (default 10, the separate per-IP throttle for `POST /api/auth` in `src/proxy.ts`), `API_RATE_WINDOW`,
   `API_RATE_MAP_MAX`, `WEBDAV_COLOCATED_CACHE`, `COLOCATED_THUMBS_DIR`, `CACHE_DIR`,
   `VIDEO_PREVIEW_MAX_MB`, and the three timeout vars.
 - `telegram-bot/` is a **personal, mostly-local** helper (bot bridge for approvals/notifications, zero
@@ -479,14 +480,14 @@ Keep messages short, in Russian, no secrets.
 - All user-facing strings stay Russian; the e2e specs select on them.
 - `git push` to `main` deploys to production — don't push without a green local verify.
 
-## Known baseline issues (verified 2026-12-02 — not caused by your change)
+## Known baseline issues (verified 2026-12-07 — not caused by your change)
 
 - `bun run lint` — **0 ошибок**. Прежние 9 `react-hooks/set-state-in-effect` починены коммитом
   `8a922af` (#12) — эффекты перестроены, правило не подавлено. `continue-on-error` у шага
   Lint в `ci.yml` снят 2026-10-15, линт в CI блокирующий (ADR-0003).
 - `bunx tsc --noEmit` — **0 ошибок**: прежние 2 TS2345 в `src/app/api/video-stream/route.ts`
   починены коммитом `4370e29` (#11).
-- `bun run test:e2e` — **зелёный локально**: **72 passed, ~1.4 мин** (2026-12-02; 21 спека в
+- `bun run test:e2e` — **зелёный локально**: **82 passed, ~1.1 мин** (2026-12-07; 27 спек в
   `tests/e2e/`). Прежний блокер «не гоняем на ноутбуке» снят: причина была в `baseURL:
   127.0.0.1` вместо `localhost` (#13, закрыт). Остаточный флак первого прогона на холодной
   машине — известное ограничение, записано в `.agents/shared/checks.md`; в CI e2e не возвращаем.

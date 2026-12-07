@@ -100,8 +100,8 @@ in a sandbox, treat it as a code or environment defect - see the baseline note i
 bun run test:e2e        # or: bunx playwright test — NOT `npm run test:e2e`
 ```
 
-**This works locally** — the single canonical baseline is **`72 passed`, ~1.4 min**
-(2026-12-02, 21 specs in `tests/e2e/`). `playwright.config.ts` runs with **`retries: 2`**
+**This works locally** — the single canonical baseline is **`82 passed`, ~1.1 min**
+(2026-12-07, 27 specs in `tests/e2e/`). `playwright.config.ts` runs with **`retries: 2`**
 against `baseURL: http://localhost:3100`; a retry reuses the warm dev server, so an
 occasional cold-machine flake does not have to fail the run. The long-standing "don't
 run it on Andrew's laptop" note was wrong twice over:

@@ -1,8 +1,8 @@
 # MEMORY.md — Состояние проекта «Photo Gallery»
 
-> **Роль: current.** Дата обновления — **2026-12-02**; версия **1.11.1**, `main @ 0fed2e1`
-> (тег `v1.11.1` на том же коммите). Источник фактов: `git log`/`git worktree list`,
-> GitHub-трекер, прогоны проверок 2026-12-02.
+> **Роль: current.** Дата обновления — **2026-12-07**; версия **1.18.3**, `main @ da5d9da`
+> (тег `v1.18.3` на том же коммите). Источник фактов: `git log`/`git worktree list`,
+> GitHub-трекер, прогоны проверок 2026-12-07.
 > История и причины решений — [docs/history/2026.md](docs/history/2026.md);
 > архитектурные решения — [docs/adr/](docs/adr/README.md); разборы и планы —
 > [docs/architecture/](docs/architecture/); глоссарий — [CONTEXT.md](CONTEXT.md).
@@ -10,62 +10,77 @@
 > Долговременная память разделена: этот файл — только current/reference, датированный
 > журнал — в `docs/history/`. Ничего не удалено: история перенесена с причинами.
 
-## Где мы сейчас (2026-12-02)
+## Где мы сейчас (2026-12-07)
 
-- **Версия 1.11.1** (тег `v1.11.1`, release-please PR #257), `main @ 0fed2e1` =
+- **Версия 1.18.3** (тег `v1.18.3`, release-please PR #305), `main @ da5d9da` =
   `origin/main` — на этом коммите сняты факты ниже.
 - **Стек:** Next.js 16.1.3 (App Router, Turbopack) + React 19 + Tailwind 4, `webdav`,
   `sharp`, Radix/shadcn в `src/components/ui/`, framer-motion, lucide. Демо-режим
   (без `WEBDAV_*`) — дефолт checkout и режим smoke-тестов. Unit-тестов нет — только
-  Playwright e2e. 14 API-роутов, 17 env-переменных.
-- **Релизы 1.10.0–1.11.1 (2026-12-02):**
-  - 1.10.0 — раскладки `Justified` и `Editorial`, `Bento`/`Wave` скрыты из панели (#247);
-  - 1.11.0 — `Justified` по умолчанию, исправлено переполнение рядов (#249); видимых
-    раскладок шесть: `masonry`, `honeycomb`, `minimalism`, `album`, `justified`, `editorial`;
-  - 1.11.1 — security-находки #251–#254 одним PR #255 (auth `video-transcode`,
-    `PHOTOS_DIR` в delete, trusted proxy IP + лимит на `/api/auth`, ограничение
-    `opencode-triage`) и release-please PR #257.
-- **Что уже в проде (План A + 1.7–1.11):** пресет миниатюры 450/q60/effort4; три
+  Playwright e2e. 16 API-роутов, 19 env-переменных в `.env.example` (17 базовых +
+  `AUTH_RP_ID`/`AUTH_ORIGIN` для WebAuthn).
+- **Релизы 1.12.0–1.18.3 (2026-12-02…06):**
+  - 1.12.0 — Immersive Fluid, этапы 1–3 (#275–#277): русский UI, жестовый Lightbox,
+    плавающая шапка, чистые карточки, быстрый фильтр; видимых раскладок шесть:
+    `masonry`, `honeycomb`, `minimalism`, `album`, `justified`, `editorial`;
+  - 1.13.0 — независимая сортировка в каждой папке, date-desc по умолчанию;
+  - 1.14.0 — таймлайн-скраббер, кинематографичный Lightbox, мобильные фиксы;
+  - 1.15.0/1.15.1 — постеры видео через HTTP Range loopback, откат `browserslist`
+    (`a933d36`), устранён CLS (#286);
+  - 1.16.0–1.18.0 — full-site auth gate, TOTP 2FA + Security modal, Passkeys/WebAuthn
+    (#289, PR 1–3/4);
+  - 1.18.1 — deploy smoke допускает ожидаемый 501 fallback без ffmpeg;
+  - 1.18.2 — мобильное меню закрывается до открытия SecurityModal;
+  - 1.18.3 — lazy-load AuthGate/TimelineView (#302, PR #304), унификация миниатюр в
+    `PhotoThumbnail` (PR #303).
+- **Что уже в проде (План A + 1.7–1.18.3):** пресет миниатюры 450/q60/effort4; три
   согласованных кэша (`v=4-<mtime>` в URL, ключ `-v4` с mtime источника, `.thumbs-v2`
   с mtime в имени файла); локальные шрифты (сборка без сети); один PROPFIND на листинг;
   JSON-кэш листинга 30 с со SWR; очередь sharp (2 пайплайна + 20 ожидающих);
   `/api/health` с проверкой WebDAV и Telegram-алертом по cron; фокус-точка кропа
   (`.data/focus`, `/api/focus`, `--thumb-focus`); ночной HEVC → H.264 в `.data/transcoded`;
-  ленивые раскладки и `Lightbox` (стартовый JS `/` −45,1 KB gz).
-- **Трекер:** агентский бэклог M0–M3 закрыт, **0 открытых issue/PR по коду и фичам**.
-  #204 — COMPLETED (план закрытия бэклога); #184 — NOT_PLANNED (он-деманд HEVC-транскод
-  отклонён — владелец поставил системный кодек); #30/#55/#60/#76 закрыты; #251–#254
-  закрыты PR #255; #119/#13/#143/#202/#178/#59/#223 и другие закрыты ранее. Единственное
-  открытое на 2026-12-02 — план актуализации документации #258–#266 (трекер
-  [#266](https://github.com/frostiks777/1pgWebGallery/issues/266); #264 — эта задача).
-- **Прод:** https://ap-p-g.duckdns.org/ — одна Ubuntu-машина; деплой `v1.11.1` (`0fed2e1`) —
-  success, `/api/health` — 200 `{"status":"ok","webdav":"ok"}`. Бокс ~823 МБ RAM, 1 ядро
-  (по записям ADR-0006/плана A; в комментарии #55 от 2026-12-02 видно 922/1830 МБ —
+  ленивые раскладки и `Lightbox` (стартовый JS `/` −45,1 KB gz); Immersive Fluid UI
+  (этапы 1–3); сортировка по папкам; full-site auth gate, TOTP и Passkeys/WebAuthn;
+  единый `PhotoThumbnail`.
+- **Трекер:** 0 открытых PR, **1 открытый issue —
+  [#302](https://github.com/frostiks777/1pgWebGallery/issues/302)** (Lighthouse perf 58/100,
+  2026-12-06). Пункт про неиспользуемый JS частично закрыт PR #304; остальное —
+  хост/ложные диагнозы, нужен повторный замер. Агентский бэклог M0–M3 закрыт:
+  #204 COMPLETED, #184 NOT_PLANNED, #251–#254 закрыты PR #255, план документации
+  #258–#266 закрыт.
+- **Прод:** https://ap-p-g.duckdns.org/ — одна Ubuntu-машина; деплой `v1.18.3` (`da5d9da`) —
+  success, `/api/health` — 200 `{"status":"ok","webdav":"ok"}` (2026-12-07). Бокс ~823 МБ RAM,
+  1 ядро (по записям ADR-0006/плана A; в комментарии #55 от 2026-12-02 видно 922/1830 МБ —
   **уточнить**, см. «Открытые решения»).
-- **Worktrees (`git worktree list`):** основной `/home/andrew/github/1pgWebGallery`
-  (`main`); `/home/andrew/github/1pgWebGallery-sec-251` — ветка
-  `fix/security-251-opencode-triage` влита в PR #255 (`defd1c4` в `main`), копия чистая,
-  снимается в фазе 2; detached-копия из пула Kilo
+- **Worktrees (`git worktree list`, 2026-12-07):** только основной
+  `/home/andrew/github/1pgWebGallery` (`main`). Detached-копия из пула Kilo
   (`~/.local/share/kilo/worktree-pool/…/roasted-motorcycle`, `84d5dec`) — не наша,
   удаляет владелец.
-- **Следующий шаг:** фаза 2 — чистка legacy-файлов и git-хвостов (список — в #266),
-  снятие worktree/веток `sec-251` и `docs/memory-*`, `git fetch --prune`. Только по явному
-  подтверждению владельца.
+- **Чистка 2026-12-07 (фаза 2, частично):** удалены 4 влитых worktree (`mobile-sec`,
+  `perf-302`, `photo-thumbnail`, `sec-251`), 4 локальные и 10 remote-веток, `.agents-runs/`,
+  `.next/`, `test-results/`, `tsconfig.tsbuildinfo`, `.thumbs-v2/` в `public/demo-photos/`;
+  `git fetch --prune` оставил только `origin/main`, локальный `main` обновлён до `da5d9da`.
+  Остаток фазы 2 — legacy-файлы (см. «Открытые решения»).
+- **Следующий шаг:** закрыть остаток фазы 2, перезамерить Lighthouse и закрыть #302,
+  решить по Vitest и branch protection.
 
-## Проверки (baseline 2026-12-02)
+## Проверки (baseline 2026-12-07)
 
 | Проверка | Результат |
 |---|---|
 | `bun run lint` | **0 ошибок**; линт блокирующий в `ci.yml` (с 2026-10-15, ADR-0003) и в `deploy.yml` (#154) |
 | `bunx tsc --noEmit` | **0 ошибок** (на `.next` от той же сборки; см. ловушку ниже) |
 | `bun run build` | **успех**, Next.js **16.1.3** = `bun.lock`; сеть не нужна (шрифты локальные, A0.4) |
-| `bun run test:e2e` | **72 passed** (2026-12-02, **1,4 мин**; Playwright сам поднимает `next dev` на :3100) |
-| Lighthouse, аудит `46794899633` | perf **89/100**, a11y **100/100**, best-practices **96/100**, SEO **n/a** (намеренный `noindex`) |
-| `bun run test:plugin-smoke` | **12/12 PASS** (2026-10-15; историческое число, с тех пор не перепрогонялся) |
+| `bun run test:e2e` | **82 passed** (2026-12-07, **1,1 мин**; Playwright сам поднимает `next dev` на :3100) |
+| Lighthouse, #302 | perf **58/100** (2026-12-06; ждёт перезамера после #304), a11y **100/100**, best-practices **100/100**, SEO n/a (намеренный `noindex`) |
+| `bun run test:plugin-smoke` | **PASS** (2026-12-07, прогон после чистки) |
 
 - `npm`/`npx` в репозитории запрещены (`EBADDEVENGINES`, #36, ADR-0005): только
   `bun run`/`bunx`, установка — `bun install --frozen-lockfile`.
-- `tests/e2e/` — 21 спека; каноническое число и порядок прогона — в
+- После `git pull`, меняющего `bun.lock`, нужен `bun install --frozen-lockfile`: иначе `tsc`
+  падает на новых пакетах (2026-12-07 — `@simplewebauthn/*` после passkeys), хотя код и lock
+  корректны. Это устаревший `node_modules`, а не регрессия.
+- `tests/e2e/` — 27 спек; каноническое число и порядок прогона — в
   [.agents/shared/checks.md](.agents/shared/checks.md) (шаг 4), не в этом файле.
 - Ловушка устаревшего `.next`: ложные TS2307 после удаления маршрута лечатся
   `bun run build` перед `tsc`; правило — в [.agents/shared/checks.md](.agents/shared/checks.md).
@@ -132,12 +147,13 @@
   нерешённая задача; нужно до крупной новой логики (разбор §9 rewrite-vs-fix).
 - **Branch protection `main`** — отсутствует. ADR-0004 называет её надёжной защитой от
   прямого пуша; включение — в настройках репозитория (владелец).
-- **Удаление legacy-файлов — фаза 2** (после актуализации документации): `INSTALL.md` +
-  `install.sh`, `MIGRATION.md`, `CHECKLIST.md`, `PERFORMANCE.md`, `ai/inbox.md` +
-  `ai/tasks/`, `.claude/rules/security.md`, `.claude/settings.json`, `.cursor/rules/*`,
+- **Фаза 2 — остаток legacy-файлов** (частично выполнена 2026-12-07: `.agents-runs/`,
+  worktrees и все влитые ветки уже удалены): `INSTALL.md` + `install.sh`, `MIGRATION.md`,
+  `CHECKLIST.md`, `PERFORMANCE.md`, `ai/inbox.md` + `ai/tasks/`,
+  `.claude/rules/security.md`, `.claude/settings.json`, `.cursor/rules/*`,
   `.cursor/commands/security-audit.md`, `.devcontainer/`, `Obsidian_Theme/BRIEF*.md`,
-  `apply-design{,-v2}`, `.agents-runs/`; git-ветки `docs/memory-*`/`fix/security-*`,
-  worktree `1pgWebGallery-sec-251`. Только с подтверждением владельца.
+  `.agents/skills/apply-design/`, `.agents/skills/apply-design-v2/`. Удаление — только с
+  подтверждением владельца.
 
 ## Ключевые решения
 
