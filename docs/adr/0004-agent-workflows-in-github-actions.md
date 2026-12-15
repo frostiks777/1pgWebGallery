@@ -16,6 +16,9 @@ Amended — 2026-10-27 (третье): провайдер CI — OpenRouter (`op
 Amended — 2026-12-02: экшен закреплён по SHA (#251/#255), триаж и `/oc` ограничены
 `author_association` (#251), аудит окончательно переведён на токен раннера без
 `id-token` (#80/#85); защита ветки `main` **отсутствует** (см. «Поправка 2026-12-02»).
+Amended — 2026-12-15: провайдер CI — OpenCode Go (`opencode-go/*`, секрет
+`OPENCODE_API_KEY`), модель `deepseek-v4.1-flash` (`DeepSeek V4.1 Flash 1214`, см.
+«Обновление 2026-12-15»).
 Решение о самих воркфлоу остаётся в силе.
 
 ## Context
@@ -405,3 +408,36 @@ repos/frostiks777/1pgWebGallery/branches/main/protection` → `404 Branch not pr
 
 Связанное: #80, #85, #251, #255, #13; `docs/adr/0003` (e2e), `AGENTS.md`
 (раздел «Агент в GitHub Actions»).
+
+## Обновление 2026-12-15: провайдер — OpenCode Go
+
+С 2026-12-09 ежедневный аудит (`opencode-audit.yml`) начал падать на каждом прогоне с
+`401 User not found.` от `https://openrouter.ai/api/v1/chat/completions` (прогоны
+48403271788, 48898057060, 49032501146, 49166701229, 49440154022; плюс разовый сбой
+`Get opencode version` 48664733530 из-за лимита неавторизованного GitHub API на раннере).
+Остальные три воркфлоу не срабатывали с 4–6 декабря, но использовали тот же
+`OPENROUTER_API_KEY`.
+
+Вместо выпуска нового ключа OpenRouter перевели CI на подписку **OpenCode Go**, которая
+уже используется локально в `opencode.jsonc`:
+
+- **Провайдер CI — `opencode-go`**, переменная окружения и секрет — `OPENCODE_API_KEY`
+  (проверено по `https://models.dev/api.json`: `opencode-go.env = ["OPENCODE_API_KEY"]`,
+  endpoint `https://opencode.ai/inference/go/openai/v1`).
+- **Модель в воркфлоу** — `opencode-go/${{ vars.OPENCODE_MODEL }}`, в
+  `OPENCODE_CONFIG_CONTENT` — `{"small_model":"opencode-go/${{ vars.OPENCODE_MODEL }}"}`.
+- **Значение Variable `OPENCODE_MODEL`** — `deepseek-v4.1-flash` (в каталоге `opencode-go`
+  это **DeepSeek V4.1 Flash 1214**, дата релиза `2026-12-14`). Идентификатор без префикса
+  провайдера, как и раньше.
+- **Старые секреты** `OPENROUTER_API_KEY` и `GEMINI_API_KEY` больше не читаются воркфлоу
+  и могут быть удалены владельцем.
+
+Честная цена решения:
+
+- **Общие лимиты подписки.** CI и локальные сессии теперь расходуют один и тот же пул
+  подписки OpenCode Go (включая скользящее окно и множитель ×2 в пиковые часы будней,
+  01:00–04:00 и 06:00–10:00 UTC — расписание `opencode-audit` `17 6 * * *` попадает в
+  второе окно).
+- **Бесплатный тир `opencode/*-free` по-прежнему не используется:** вывод 2026-10-27 о его
+  непригодности для CI (`429`/`403`) остаётся в силе; переключение сделано именно на
+  платную подписку `opencode-go/*`.

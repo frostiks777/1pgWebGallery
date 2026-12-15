@@ -211,7 +211,7 @@ jobs:
           # прав на запись в репозиторий у воркфлоу нет.
           persist-credentials: false
 
-      # Пустая модель даст `openrouter/`, и opencode молча уедет на модель по
+      # Пустая модель даст `opencode-go/`, и opencode молча уедет на модель по
       # умолчанию. Такая же проверка стоит у `APP_URL` выше.
       - name: Проверить переменную модели
         env:
@@ -221,7 +221,7 @@ jobs:
             echo "::error::Не задана переменная OPENCODE_MODEL (Settings → Secrets and variables → Actions → Variables)"
             exit 1
           fi
-          echo "Модель агента: openrouter/$OPENCODE_MODEL"
+          echo "Модель агента: opencode-go/$OPENCODE_MODEL"
 
       - name: Скачать отчёт о проверках
         uses: actions/download-artifact@v4
@@ -261,29 +261,26 @@ jobs:
           # пусть упадёт сразу, а не ждёт ввода логина: интерактивного терминала
           # в раннере нет.
           GIT_TERMINAL_PROMPT: '0'
-          # OpenRouter, а не Google AI Studio: там бесплатный тир даёт
-          # flash-моделям 20 запросов в СУТКИ, и агентская сессия выбирает это
-          # за один прогон, после чего Google отвечает «retry in 11h». Платный
-          # ключ OpenRouter снимает и RPM, и суточный потолок, а прогон стоит
-          # единицы центов. Почему так — ADR 0004, «Обновление 2026-10-27
-          # (третье)».
+          # OpenCode Go (`opencode-go/*`), а не OpenRouter: ключ OpenRouter
+          # начал отдавать 401 User not found с 2026-12-09, а подписка OpenCode
+          # Go уже используется локально и покрывает CI без отдельного биллинга
+          # OpenRouter. Почему так — ADR 0004, «Обновление 2026-12-15».
           #
-          # Имя переменной не произвольное: провайдер openrouter читает ключ
-          # только из OPENROUTER_API_KEY. Секрет GEMINI_API_KEY больше никем не
-          # читается — его можно удалить.
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Имя переменной не произвольное: провайдер opencode-go читает ключ
+          # только из OPENCODE_API_KEY. Секреты OPENROUTER_API_KEY и
+          # GEMINI_API_KEY больше никем не читаются — их можно удалить.
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           # Служебную модель (заголовок сессии) приравниваем к основной —
           # иначе каждый прогон начинается с `Model access is disabled` от
           # отключённого дешёвого варианта провайдера. Цена: каждая сессия
           # начинается с полноценного вызова основной модели. Почему так — в ADR 0004, «Обновление
           # 2026-10-15 (второе)». `OPENCODE_CONFIG_CONTENT` — inline-конфиг с
           # наивысшим приоритетом, репозиторный `opencode.jsonc` не затрагивается.
-          OPENCODE_CONFIG_CONTENT: '{"small_model":"openrouter/${{ vars.OPENCODE_MODEL }}"}'
+          OPENCODE_CONFIG_CONTENT: '{"small_model":"opencode-go/${{ vars.OPENCODE_MODEL }}"}'
         with:
-          # Модель одна на все воркфлоу: платный ключ OpenRouter не ограничен
-          # ни RPM, ни суточной квотой, поэтому делить модели по длине сессии
-          # больше не нужно (сплит существовал ради квот бесплатного тира Google).
-          model: openrouter/${{ vars.OPENCODE_MODEL }}
+          # Модель одна на все воркфлоу: подписка OpenCode Go не требует сплита
+          # по длине сессии (сплит существовал ради квот бесплатного тира Google).
+          model: opencode-go/${{ vars.OPENCODE_MODEL }}
           # Токен раннера вместо токена приложения opencode-agent: у агента не
           # остаётся ни прав на запись в репозиторий, ни возможности открыть PR.
           # Почему так — в шапке файла и в #80.
