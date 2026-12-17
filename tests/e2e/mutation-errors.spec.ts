@@ -541,7 +541,7 @@ test.describe('mutation error handling (#313)', () => {
         if (dir === '') {
           signalRootHiddenStarted();
           await rootHiddenGate;
-          return route.fulfill({ json: { paths: [photo.path] } });
+          return route.fulfill({ json: { paths: [photo.path] } }).catch(() => undefined);
         }
         return route.fulfill({ json: { paths: [] } });
       }
@@ -563,15 +563,153 @@ test.describe('mutation error handling (#313)', () => {
     await otherHidden;
     await expect(cards).toHaveCount(1);
 
-    const rootHiddenResponse = page.waitForResponse(
-      (res) =>
-        res.request().method() === 'GET' &&
-        new URL(res.url()).pathname === '/api/hidden' &&
-        new URL(res.url()).searchParams.get('dir') === '',
-    );
     releaseRootHidden();
-    await rootHiddenResponse;
     await page.waitForTimeout(200);
     await expect(cards).toHaveCount(1);
+  });
+
+  test('slow metadata GET started before a hide mutation does not resurrect the photo', async ({
+    page,
+  }) => {
+    const hiddenPhoto = {
+      name: 'slow-metadata-hidden.jpg',
+      path: '/demo-photos/01_mountain_sunset.jpg',
+      lastModified: '2025-01-01T10:00:00.000Z',
+      size: 100,
+      mimeType: 'image/jpeg',
+    };
+    const visiblePhoto = {
+      name: 'slow-metadata-visible.jpg',
+      path: '/demo-photos/02_tropical_beach.jpg',
+      lastModified: '2025-02-01T10:00:00.000Z',
+      size: 100,
+      mimeType: 'image/jpeg',
+    };
+
+    await page.route('**/api/folders**', (route) =>
+      route.fulfill({ json: { success: true, folders: [] } }),
+    );
+    await mockDirMeta(page, { covers: [visiblePhoto.path] });
+    await page.route('**/api/photos**', (route) =>
+      route.fulfill({ json: { success: true, mode: 'webdav', photos: [hiddenPhoto, visiblePhoto] } }),
+    );
+
+    let releaseHiddenGet!: () => void;
+    const hiddenGetGate = new Promise<void>((resolve) => {
+      releaseHiddenGet = resolve;
+    });
+    let signalHiddenGetStarted!: () => void;
+    const hiddenGetStarted = new Promise<void>((resolve) => {
+      signalHiddenGetStarted = resolve;
+    });
+    await page.route('**/api/hidden**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'GET') {
+        signalHiddenGetStarted();
+        await hiddenGetGate;
+        return route.fulfill({ json: { paths: [] } });
+      }
+      return route.fulfill({ json: { success: true } });
+    });
+
+    await page.goto('/');
+    await hiddenGetStarted;
+    const cards = page.locator('.obs-photo-card');
+    await expect(cards).toHaveCount(2);
+
+    await page.getByRole('button', { name: /открыть фото/i }).first().hover();
+    await page.getByRole('button', { name: 'Скрыть фото' }).first().click();
+    await expect(cards).toHaveCount(1);
+    const showAll = page.getByRole('button', { name: /Показать 1 скрытых фото/ });
+    await expect(showAll).toBeVisible();
+
+    const hiddenGetResponse = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'GET' && new URL(res.url()).pathname === '/api/hidden',
+    );
+    releaseHiddenGet();
+    await hiddenGetResponse;
+    await page.waitForTimeout(200);
+    await expect(cards).toHaveCount(1);
+    await expect(showAll).toBeVisible();
+  });
+
+  test('stale A -> B -> A listing does not replace the newer visit to A', async ({ page }) => {
+    const photo = (name: string, path: string) => ({
+      name,
+      path,
+      lastModified: '2025-01-01T10:00:00.000Z',
+      size: 100,
+      mimeType: 'image/jpeg',
+    });
+    const staleA = photo('stale-a.jpg', '/demo-photos/01_mountain_sunset.jpg');
+    const freshA = photo('fresh-a.jpg', '/demo-photos/02_tropical_beach.jpg');
+    const betaPhoto = photo('beta.jpg', '/demo-photos/03_enchanted_forest.jpg');
+
+    await page.route('**/api/folders**', (route) => {
+      const p = new URL(route.request().url()).searchParams.get('path') ?? '';
+      return route.fulfill({
+        json: {
+          success: true,
+          folders:
+            p === ''
+              ? [
+                  { name: 'Alpha', path: 'Alpha', lastModified: '2025-01-01T00:00:00.000Z', previewPhotos: [] },
+                  { name: 'Beta', path: 'Beta', lastModified: '2025-01-01T00:00:00.000Z', previewPhotos: [] },
+                ]
+              : [],
+        },
+      });
+    });
+    await mockDirMeta(page, { covers: [staleA.path] });
+
+    let releaseFirstAlpha!: () => void;
+    const firstAlphaGate = new Promise<void>((resolve) => {
+      releaseFirstAlpha = resolve;
+    });
+    let signalFirstAlphaStarted!: () => void;
+    const firstAlphaStarted = new Promise<void>((resolve) => {
+      signalFirstAlphaStarted = resolve;
+    });
+    let alphaVisits = 0;
+    await page.route('**/api/photos**', async (route) => {
+      const p = new URL(route.request().url()).searchParams.get('path') ?? '';
+      if (p === 'Alpha') {
+        alphaVisits += 1;
+        if (alphaVisits === 1) {
+          signalFirstAlphaStarted();
+          await firstAlphaGate;
+          return route.fulfill({ json: { success: true, mode: 'webdav', photos: [staleA] } });
+        }
+        return route.fulfill({ json: { success: true, mode: 'webdav', photos: [freshA] } });
+      }
+      const photos = p === 'Beta' ? [betaPhoto] : [];
+      return route.fulfill({ json: { success: true, mode: 'webdav', photos } });
+    });
+
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Alpha', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Alpha', exact: true }).click();
+    await firstAlphaStarted;
+
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Beta', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Beta', exact: true }).click();
+    await expect(page.getByRole('button', { name: /beta\.jpg/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Alpha', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Alpha', exact: true }).click();
+    await expect(page.getByRole('button', { name: /fresh-a\.jpg/ })).toBeVisible();
+
+    const firstAlphaResponse = page.waitForResponse((res) => {
+      const url = new URL(res.url());
+      return url.pathname === '/api/photos' && url.searchParams.get('path') === 'Alpha';
+    });
+    releaseFirstAlpha();
+    await firstAlphaResponse;
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('button', { name: /fresh-a\.jpg/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /stale-a\.jpg/ })).toHaveCount(0);
   });
 });

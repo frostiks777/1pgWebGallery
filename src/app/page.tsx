@@ -414,6 +414,13 @@ export default function GalleryPage() {
   // Mirrors currentPath synchronously so async responses can be checked against
   // the folder the user is on now, before React commits the state update.
   const currentPathRef = useRef('');
+  // Each loader gets a request id so a late response from an older visit
+  // (A -> B -> A) or an older request in the same folder cannot overwrite a
+  // newer listing. Metadata mutations also bump their id to discard an
+  // in-flight GET that started before the mutation.
+  const folderRequestSeqRef = useRef(0);
+  const photoRequestSeqRef = useRef(0);
+  const metadataRequestSeqRef = useRef(0);
 
   // Dark / light theme — same external-store treatment as the layout. With no
   // stored preference the OS setting wins, which is why `read` can only be
@@ -499,21 +506,24 @@ export default function GalleryPage() {
   useEffect(() => {
     if (!canLoadData) return;
     const dir = currentPath;
+    const seq = ++metadataRequestSeqRef.current;
+    const controller = new AbortController();
     const dirParam = dir ? `?dir=${encodeURIComponent(dir)}` : '?dir=';
     Promise.all([
-      fetch(`/api/hidden${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
-      fetch(`/api/panoramas${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
-      fetch(`/api/covers${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
+      fetch(`/api/hidden${dirParam}`, { signal: controller.signal }).then((r) => r.json()).catch(() => ({ paths: [] })),
+      fetch(`/api/panoramas${dirParam}`, { signal: controller.signal }).then((r) => r.json()).catch(() => ({ paths: [] })),
+      fetch(`/api/covers${dirParam}`, { signal: controller.signal }).then((r) => r.json()).catch(() => ({ paths: [] })),
     ]).then(([hiddenData, panoramaData, coverData]) => {
-      // A slow metadata response from the previous folder must not overwrite
-      // the shared hidden/panorama lists of the folder the user is on now.
-      if (currentPathRef.current !== dir) return;
+      // A slow metadata response from the previous folder (or from before a
+      // mutation in this folder) must not overwrite the current state.
+      if (controller.signal.aborted || currentPathRef.current !== dir || metadataRequestSeqRef.current !== seq) return;
       if (Array.isArray(hiddenData.paths)) setHiddenPaths(hiddenData.paths);
       if (Array.isArray(panoramaData.paths)) setPanoramaPaths(panoramaData.paths);
       // Always write the key, empty list included: its presence is what marks
       // this folder's covers as loaded.
       setCoverPaths(Array.isArray(coverData.paths) ? coverData.paths : []);
     });
+    return () => controller.abort();
   }, [canLoadData, currentPath, setCoverPaths]);
 
   // Auto-populate covers on first visit to a folder that has none yet
@@ -639,23 +649,27 @@ export default function GalleryPage() {
   // `goToPath` and `handleRefresh` for later loads, and the initial `true`
   // values for the mount load.
   const fetchFolders = useCallback((path: string) => {
+    const seq = ++folderRequestSeqRef.current;
     const params = path ? `?path=${encodeURIComponent(path)}` : '';
     return fetch(`/api/folders${params}`)
       .then((r) => r.json())
       .then((data: FoldersResponse) => {
-        if (currentPathRef.current !== path) return;
+        if (currentPathRef.current !== path || folderRequestSeqRef.current !== seq) return;
         setFolders(data.success ? data.folders : []);
       })
       .catch(() => {
-        if (currentPathRef.current !== path) return;
+        if (currentPathRef.current !== path || folderRequestSeqRef.current !== seq) return;
         setFolders([]);
       })
       .finally(() => {
-        if (currentPathRef.current === path) setIsFoldersLoading(false);
+        if (currentPathRef.current === path && folderRequestSeqRef.current === seq) {
+          setIsFoldersLoading(false);
+        }
       });
   }, []);
 
   const fetchPhotos = useCallback((path: string) => {
+    const seq = ++photoRequestSeqRef.current;
     const params = path ? `?path=${encodeURIComponent(path)}` : '';
     return fetch(`/api/photos${params}`)
       .then((r) => r.json())
@@ -663,7 +677,7 @@ export default function GalleryPage() {
         // A folder switch can happen while a slow request (e.g. the listing
         // reload after a partial delete) is in flight; never let its response
         // overwrite the folder the user is looking at now.
-        if (currentPathRef.current !== path) return;
+        if (currentPathRef.current !== path || photoRequestSeqRef.current !== seq) return;
         setMode(data.mode);
         if (data.success) {
           setError(null);
@@ -674,12 +688,14 @@ export default function GalleryPage() {
         }
       })
       .catch((err: unknown) => {
-        if (currentPathRef.current !== path) return;
+        if (currentPathRef.current !== path || photoRequestSeqRef.current !== seq) return;
         setError(err instanceof Error ? err.message : 'Failed to load photos');
         setOriginalPhotos([]);
       })
       .finally(() => {
-        if (currentPathRef.current === path) setIsLoading(false);
+        if (currentPathRef.current === path && photoRequestSeqRef.current === seq) {
+          setIsLoading(false);
+        }
       });
   }, []);
 
@@ -902,6 +918,7 @@ export default function GalleryPage() {
       return;
     }
     if (currentPathRef.current !== dir) return;
+    metadataRequestSeqRef.current += 1;
 
     const currentVisible = photos.filter((p) => !hiddenPaths.includes(p.path));
     const hiddenIdx = currentVisible.findIndex((p) => p.path === photo.path);
@@ -930,6 +947,7 @@ export default function GalleryPage() {
       return;
     }
     if (currentPathRef.current !== dir) return;
+    metadataRequestSeqRef.current += 1;
     setHiddenPaths([]);
   }, [currentPath, reportMutationFailure]);
 
@@ -1024,6 +1042,7 @@ export default function GalleryPage() {
       return;
     }
     if (currentPathRef.current !== dir) return;
+    metadataRequestSeqRef.current += 1;
     setPanoramaPaths((prev) => {
       const currently = prev.includes(photo.path);
       if (isCurrentlyPanorama) return currently ? prev.filter((p) => p !== photo.path) : prev;
@@ -1033,16 +1052,18 @@ export default function GalleryPage() {
 
   const handleToggleCover = useCallback(async (photo: Photo) => {
     const isCurrentlyCover = coverPaths.includes(photo.path);
+    const dir = currentPath;
     setMutationError(null);
     const result = await callMutation<{ success?: boolean; covers?: unknown }>(
       '/api/covers',
       isCurrentlyCover ? 'DELETE' : 'POST',
-      { path: photo.path, dir: currentPath },
+      { path: photo.path, dir },
     );
     if (!result.ok) {
       reportMutationFailure(result.status, 'Не удалось изменить обложку. Попробуйте ещё раз.');
       return;
     }
+    if (currentPathRef.current === dir) metadataRequestSeqRef.current += 1;
     const covers = result.data.covers;
     if (Array.isArray(covers) && covers.every((p): p is string => typeof p === 'string')) {
       setCoverPaths(covers);
