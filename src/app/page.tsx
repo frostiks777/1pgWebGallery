@@ -411,6 +411,9 @@ export default function GalleryPage() {
   const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
   const skipBeforeUnload = useRef(false);
   const deleteInFlightRef = useRef(false);
+  // Mirrors currentPath synchronously so async responses can be checked against
+  // the folder the user is on now, before React commits the state update.
+  const currentPathRef = useRef('');
 
   // Dark / light theme — same external-store treatment as the layout. With no
   // stored preference the OS setting wins, which is why `read` can only be
@@ -651,6 +654,10 @@ export default function GalleryPage() {
     return fetch(`/api/photos${params}`)
       .then((r) => r.json())
       .then((data: PhotosResponse) => {
+        // A folder switch can happen while a slow request (e.g. the listing
+        // reload after a partial delete) is in flight; never let its response
+        // overwrite the folder the user is looking at now.
+        if (currentPathRef.current !== path) return;
         setMode(data.mode);
         if (data.success) {
           setError(null);
@@ -661,11 +668,12 @@ export default function GalleryPage() {
         }
       })
       .catch((err: unknown) => {
+        if (currentPathRef.current !== path) return;
         setError(err instanceof Error ? err.message : 'Failed to load photos');
         setOriginalPhotos([]);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (currentPathRef.current === path) setIsLoading(false);
       });
   }, []);
 
@@ -809,6 +817,7 @@ export default function GalleryPage() {
   // (instead of reacting to `currentPath` from an effect) is what lets the
   // loaders stay free of synchronous state writes.
   const goToPath = useCallback((path: string) => {
+    currentPathRef.current = path;
     setCurrentPath(path);
     setIsLoading(true);
     setIsFoldersLoading(true);
@@ -965,7 +974,7 @@ export default function GalleryPage() {
         if (deleted > 0) {
           // The response reports only counts, not which paths failed, so ask
           // the server for the surviving listing instead of guessing.
-          void fetchPhotos(dir);
+          if (currentPathRef.current === dir) void fetchPhotos(dir);
           setMutationError(
             `Удалено ${deleted} из ${pending.length} фото. Не удалось удалить остальные — список обновлён.`,
           );
@@ -977,7 +986,9 @@ export default function GalleryPage() {
 
       // The sorted view is derived from originalPhotos, so dropping the photos
       // here is enough — the gallery re-sorts itself.
-      setOriginalPhotos((prev) => prev.filter((p) => !pending.includes(p.path)));
+      if (currentPathRef.current === dir) {
+        setOriginalPhotos((prev) => prev.filter((p) => !pending.includes(p.path)));
+      }
       restorePending();
     } finally {
       deleteInFlightRef.current = false;

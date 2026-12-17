@@ -247,4 +247,98 @@ test.describe('mutation error handling (#313)', () => {
     await expect(page.getByRole('button', { name: 'Удалить навсегда' })).toHaveCount(0);
     expect(requestedPaths).toHaveLength(2);
   });
+
+  test('partial delete does not overwrite the listing after switching folders', async ({
+    page,
+  }) => {
+    const rootPhotos = [
+      {
+        name: 'root-1.jpg',
+        path: '/demo-photos/01_mountain_sunset.jpg',
+        lastModified: '2025-01-01T10:00:00.000Z',
+        size: 100,
+        mimeType: 'image/jpeg',
+      },
+      {
+        name: 'root-2.jpg',
+        path: '/demo-photos/02_tropical_beach.jpg',
+        lastModified: '2025-02-01T10:00:00.000Z',
+        size: 100,
+        mimeType: 'image/jpeg',
+      },
+    ];
+    const otherPhotos = [
+      {
+        name: 'other-1.jpg',
+        path: '/demo-photos/03_enchanted_forest.jpg',
+        lastModified: '2025-03-01T10:00:00.000Z',
+        size: 100,
+        mimeType: 'image/jpeg',
+      },
+    ];
+
+    await page.route('**/api/folders**', (route) => {
+      const p = new URL(route.request().url()).searchParams.get('path') ?? '';
+      return route.fulfill({
+        json: {
+          success: true,
+          folders:
+            p === ''
+              ? [{ name: 'Other', path: 'Other', lastModified: '2025-01-01T00:00:00.000Z', previewPhotos: [] }]
+              : [],
+        },
+      });
+    });
+    await mockDirMeta(page, { covers: [rootPhotos[0].path] });
+    await page.route('**/api/photos**', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/delete')) return route.fallback();
+      const p = url.searchParams.get('path') ?? '';
+      return route.fulfill({
+        json: {
+          success: true,
+          mode: 'webdav',
+          photos: p === '' ? rootPhotos : otherPhotos,
+        },
+      });
+    });
+
+    let releaseDelete!: () => void;
+    const deleteGate = new Promise<void>((resolve) => {
+      releaseDelete = resolve;
+    });
+    let deletedDir: string | undefined;
+    await page.route('**/api/photos/delete', async (route) => {
+      const body = route.request().postDataJSON() as { paths: string[]; dir: string };
+      deletedDir = body.dir;
+      await deleteGate;
+      return route.fulfill({
+        json: { success: true, deleted: 1, errors: body.paths.length - 1 },
+      });
+    });
+
+    await page.goto('/');
+    const cards = page.locator('.obs-photo-card');
+    await expect(cards).toHaveCount(2);
+
+    await markFirstVisibleForDelete(page);
+    await markFirstVisibleForDelete(page);
+    const confirm = page.getByRole('button', { name: 'Удалить навсегда' });
+    await expect(confirm).toBeVisible();
+    const deleteRequest = page.waitForRequest(
+      (req) => req.method() === 'POST' && req.url().includes('/api/photos/delete'),
+    );
+    page.once('dialog', (dialog) => dialog.accept());
+    await confirm.click();
+    await deleteRequest;
+
+    // The user leaves the root folder while the slow delete is still in flight.
+    await page.getByRole('button', { name: 'Other' }).click();
+    await expect(cards).toHaveCount(1);
+
+    releaseDelete();
+    await expect(page.getByRole('alert').filter({ hasText: 'Удалено 1 из 2' })).toBeVisible();
+    await expect(cards).toHaveCount(1);
+    expect(deletedDir).toBe('');
+  });
 });
