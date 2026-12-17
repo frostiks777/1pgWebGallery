@@ -145,8 +145,12 @@ const cleanup = await plugin.setup(ctx)
 // own empty event stream on purpose: two instances consuming one shared queue
 // would split the scenario between them nondeterministically, and every count
 // below would measure whichever instance happened to wake first.
+// The second setup uses a worktree directory with no `.env`, while
+// `project.canonical` points at the main checkout (root). It must still find
+// the canonical bridge and see the bot already running.
 const cleanupSecond = await plugin.setup({
   ...ctx,
+  location: { directory: OTHER_DIR, project: { id: "p1", directory: root, canonical: root } },
   event: { subscribe: () => (async function* () {})() },
 })
 
@@ -244,6 +248,10 @@ const ownVerdict = pluginLog.filter((line) => line.includes("session ses_own:"))
 
 const results = [
   ["bot.mjs started exactly once", count(/bot-started/g) === 1],
+  [
+    "worktree setup finds the canonical bridge",
+    pluginLog.some((line) => line.includes("bot already running")),
+  ],
   // Exact counts, not "at least one": with a zero spam window every notification
   // is recorded, so the label in the log is the only thing that cannot tell them
   // apart — and the counts can. Four "✅ Агент закончил" are expected: our own
