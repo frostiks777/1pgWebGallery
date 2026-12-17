@@ -9,6 +9,7 @@ import {
   Folder,
   ChevronUp,
   XCircle,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -221,6 +222,40 @@ const NO_COVERS: string[] = [];
 const FOCUS_BATCH_SIZE = 200;
 const FOCUS_RETRY_DELAY_MS = 4_000;
 
+type MutationResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number };
+
+// Mutations must be judged by the server answer, not by the request being
+// sent: a 401/500 (or a malformed 200 without success:true) used to be
+// swallowed by a bare catch, leaving the optimistic UI ahead of the server.
+async function callMutation<T extends { success?: unknown }>(
+  url: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body?: unknown,
+): Promise<MutationResult<T>> {
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!res.ok) return { ok: false, status: res.status };
+    if (!data || typeof data !== 'object' || (data as { success?: unknown }).success !== true) {
+      return { ok: false, status: res.status };
+    }
+    return { ok: true, data: data as T };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
 export default function GalleryPage() {
   // The unsorted folder listing straight from the API.
   const [originalPhotos, setOriginalPhotos] = useState<Photo[]>([]);
@@ -229,6 +264,7 @@ export default function GalleryPage() {
   const [photoFocus, setPhotoFocus] = useState<Record<string, [number, number]>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
   const [mode, setMode] = useState<'demo' | 'webdav'>('demo');
   // Layout lives in localStorage ('obsidian:mode'). Read through an external
   // store, written on change — the old pair of "read on mount" + "persist on
@@ -374,6 +410,17 @@ export default function GalleryPage() {
   const [authError, setAuthError] = useState(false);
   const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
   const skipBeforeUnload = useRef(false);
+  const deleteInFlightRef = useRef(false);
+  // Mirrors currentPath synchronously so async responses can be checked against
+  // the folder the user is on now, before React commits the state update.
+  const currentPathRef = useRef('');
+  // Each loader gets a request id so a late response from an older visit
+  // (A -> B -> A) or an older request in the same folder cannot overwrite a
+  // newer listing. Metadata mutations also bump their id to discard an
+  // in-flight GET that started before the mutation.
+  const folderRequestSeqRef = useRef(0);
+  const photoRequestSeqRef = useRef(0);
+  const metadataRequestSeqRef = useRef(0);
 
   // Dark / light theme — same external-store treatment as the layout. With no
   // stored preference the OS setting wins, which is why `read` can only be
@@ -458,18 +505,25 @@ export default function GalleryPage() {
   // Fetch per-directory metadata (hidden + panoramas + covers) whenever folder changes
   useEffect(() => {
     if (!canLoadData) return;
-    const dirParam = currentPath ? `?dir=${encodeURIComponent(currentPath)}` : '?dir=';
+    const dir = currentPath;
+    const seq = ++metadataRequestSeqRef.current;
+    const controller = new AbortController();
+    const dirParam = dir ? `?dir=${encodeURIComponent(dir)}` : '?dir=';
     Promise.all([
-      fetch(`/api/hidden${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
-      fetch(`/api/panoramas${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
-      fetch(`/api/covers${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
+      fetch(`/api/hidden${dirParam}`, { signal: controller.signal }).then((r) => r.json()).catch(() => ({ paths: [] })),
+      fetch(`/api/panoramas${dirParam}`, { signal: controller.signal }).then((r) => r.json()).catch(() => ({ paths: [] })),
+      fetch(`/api/covers${dirParam}`, { signal: controller.signal }).then((r) => r.json()).catch(() => ({ paths: [] })),
     ]).then(([hiddenData, panoramaData, coverData]) => {
+      // A slow metadata response from the previous folder (or from before a
+      // mutation in this folder) must not overwrite the current state.
+      if (controller.signal.aborted || currentPathRef.current !== dir || metadataRequestSeqRef.current !== seq) return;
       if (Array.isArray(hiddenData.paths)) setHiddenPaths(hiddenData.paths);
       if (Array.isArray(panoramaData.paths)) setPanoramaPaths(panoramaData.paths);
       // Always write the key, empty list included: its presence is what marks
       // this folder's covers as loaded.
       setCoverPaths(Array.isArray(coverData.paths) ? coverData.paths : []);
     });
+    return () => controller.abort();
   }, [canLoadData, currentPath, setCoverPaths]);
 
   // Auto-populate covers on first visit to a folder that has none yet
@@ -595,25 +649,35 @@ export default function GalleryPage() {
   // `goToPath` and `handleRefresh` for later loads, and the initial `true`
   // values for the mount load.
   const fetchFolders = useCallback((path: string) => {
+    const seq = ++folderRequestSeqRef.current;
     const params = path ? `?path=${encodeURIComponent(path)}` : '';
     return fetch(`/api/folders${params}`)
       .then((r) => r.json())
       .then((data: FoldersResponse) => {
+        if (currentPathRef.current !== path || folderRequestSeqRef.current !== seq) return;
         setFolders(data.success ? data.folders : []);
       })
       .catch(() => {
+        if (currentPathRef.current !== path || folderRequestSeqRef.current !== seq) return;
         setFolders([]);
       })
       .finally(() => {
-        setIsFoldersLoading(false);
+        if (currentPathRef.current === path && folderRequestSeqRef.current === seq) {
+          setIsFoldersLoading(false);
+        }
       });
   }, []);
 
   const fetchPhotos = useCallback((path: string) => {
+    const seq = ++photoRequestSeqRef.current;
     const params = path ? `?path=${encodeURIComponent(path)}` : '';
     return fetch(`/api/photos${params}`)
       .then((r) => r.json())
       .then((data: PhotosResponse) => {
+        // A folder switch can happen while a slow request (e.g. the listing
+        // reload after a partial delete) is in flight; never let its response
+        // overwrite the folder the user is looking at now.
+        if (currentPathRef.current !== path || photoRequestSeqRef.current !== seq) return;
         setMode(data.mode);
         if (data.success) {
           setError(null);
@@ -624,11 +688,14 @@ export default function GalleryPage() {
         }
       })
       .catch((err: unknown) => {
+        if (currentPathRef.current !== path || photoRequestSeqRef.current !== seq) return;
         setError(err instanceof Error ? err.message : 'Failed to load photos');
         setOriginalPhotos([]);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (currentPathRef.current === path && photoRequestSeqRef.current === seq) {
+          setIsLoading(false);
+        }
       });
   }, []);
 
@@ -772,10 +839,12 @@ export default function GalleryPage() {
   // (instead of reacting to `currentPath` from an effect) is what lets the
   // loaders stay free of synchronous state writes.
   const goToPath = useCallback((path: string) => {
+    currentPathRef.current = path;
     setCurrentPath(path);
     setIsLoading(true);
     setIsFoldersLoading(true);
     setError(null);
+    setMutationError(null);
     fetchFolders(path);
     fetchPhotos(path);
   }, [fetchFolders, fetchPhotos]);
@@ -804,6 +873,7 @@ export default function GalleryPage() {
     setIsLoading(true);
     setIsFoldersLoading(true);
     setError(null);
+    setMutationError(null);
     fetchFolders(currentPath);
     fetchPhotos(currentPath);
   }, [currentPath, fetchFolders, fetchPhotos]);
@@ -822,7 +892,34 @@ export default function GalleryPage() {
     requestAnimationFrame(step);
   }, []);
 
+  const reportMutationFailure = useCallback((status: number, fallbackMessage: string) => {
+    if (status === 401) {
+      const message = 'Сессия истекла. Войдите снова.';
+      setMutationError(message);
+      if (authRequired) {
+        setAuthErrorMessage(message);
+        setAuthError(true);
+        setIsAuthenticated(false);
+      }
+      return;
+    }
+    setMutationError(fallbackMessage);
+  }, [authRequired]);
+
   const handleHidePhoto = useCallback(async (photo: Photo) => {
+    setMutationError(null);
+    const dir = currentPath;
+    const result = await callMutation<{ success?: boolean }>('/api/hidden', 'POST', {
+      path: photo.path,
+      dir,
+    });
+    if (!result.ok) {
+      reportMutationFailure(result.status, 'Не удалось скрыть фото. Попробуйте ещё раз.');
+      return;
+    }
+    if (currentPathRef.current !== dir) return;
+    metadataRequestSeqRef.current += 1;
+
     const currentVisible = photos.filter((p) => !hiddenPaths.includes(p.path));
     const hiddenIdx = currentVisible.findIndex((p) => p.path === photo.path);
     const newVisible = currentVisible.filter((p) => p.path !== photo.path);
@@ -831,30 +928,28 @@ export default function GalleryPage() {
       if (newVisible.length === 0) {
         setLightboxOpen(false);
       } else {
-        setCurrentPhotoIndex(Math.min(hiddenIdx, newVisible.length - 1));
+        setCurrentPhotoIndex(Math.min(Math.max(hiddenIdx, 0), newVisible.length - 1));
       }
     }
 
     setHiddenPaths((prev) => (prev.includes(photo.path) ? prev : [...prev, photo.path]));
-    try {
-      await fetch('/api/hidden', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: photo.path, dir: currentPath }),
-      });
-    } catch { }
-  }, [currentPath, lightboxOpen, photos, hiddenPaths]);
+  }, [currentPath, lightboxOpen, photos, hiddenPaths, reportMutationFailure]);
 
   const handleShowAll = useCallback(async () => {
+    setMutationError(null);
+    const dir = currentPath;
+    const result = await callMutation<{ success?: boolean }>('/api/hidden', 'PATCH', {
+      paths: [],
+      dir,
+    });
+    if (!result.ok) {
+      reportMutationFailure(result.status, 'Не удалось показать скрытые фото. Попробуйте ещё раз.');
+      return;
+    }
+    if (currentPathRef.current !== dir) return;
+    metadataRequestSeqRef.current += 1;
     setHiddenPaths([]);
-    try {
-      await fetch('/api/hidden', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paths: [], dir: currentPath }),
-      });
-    } catch { }
-  }, [currentPath]);
+  }, [currentPath, reportMutationFailure]);
 
   const handleDeletePhoto = useCallback((photo: Photo) => {
     const currentVisible = photos.filter(
@@ -867,7 +962,7 @@ export default function GalleryPage() {
       if (newVisible.length === 0) {
         setLightboxOpen(false);
       } else {
-        setCurrentPhotoIndex(Math.min(idx, newVisible.length - 1));
+        setCurrentPhotoIndex(Math.min(Math.max(idx, 0), newVisible.length - 1));
       }
     }
 
@@ -876,23 +971,57 @@ export default function GalleryPage() {
   }, [photos, hiddenPaths, deletePendingPaths, lightboxOpen]);
 
   const handleConfirmDelete = useCallback(async () => {
-    if (deletePendingPaths.length === 0) return;
+    if (deletePendingPaths.length === 0 || deleteInFlightRef.current) return;
     if (!window.confirm(`Удалить ${deletePendingPaths.length} фото без возможности восстановления?`)) return;
 
-    try {
-      await fetch('/api/photos/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paths: deletePendingPaths, dir: currentPath }),
-      });
-    } catch { }
+    deleteInFlightRef.current = true;
+    const pending = deletePendingPaths;
+    const dir = currentPath;
+    setMutationError(null);
+    const restorePending = () => {
+      setHiddenPaths((prev) => prev.filter((p) => !pending.includes(p)));
+      setDeletePendingPaths((prev) => prev.filter((p) => !pending.includes(p)));
+    };
 
-    // The sorted view is derived from originalPhotos, so dropping the photos
-    // here is enough — the gallery re-sorts itself.
-    setOriginalPhotos((prev) => prev.filter((p) => !deletePendingPaths.includes(p.path)));
-    setHiddenPaths((prev) => prev.filter((p) => !deletePendingPaths.includes(p)));
-    setDeletePendingPaths([]);
-  }, [deletePendingPaths, currentPath]);
+    try {
+      const result = await callMutation<{ success?: boolean; deleted?: number; errors?: number }>(
+        '/api/photos/delete',
+        'POST',
+        { paths: pending, dir },
+      );
+      if (!result.ok) {
+        restorePending();
+        reportMutationFailure(result.status, 'Не удалось удалить фото. Попробуйте ещё раз.');
+        return;
+      }
+
+      const deleted = typeof result.data.deleted === 'number' ? result.data.deleted : 0;
+      const errors = typeof result.data.errors === 'number' ? result.data.errors : 0;
+      if (deleted < pending.length || errors > 0) {
+        restorePending();
+        if (deleted > 0) {
+          // The response reports only counts, not which paths failed, so ask
+          // the server for the surviving listing instead of guessing.
+          if (currentPathRef.current === dir) void fetchPhotos(dir);
+          setMutationError(
+            `Удалено ${deleted} из ${pending.length} фото. Не удалось удалить остальные — список обновлён.`,
+          );
+        } else {
+          setMutationError('Не удалось удалить фото. Попробуйте ещё раз.');
+        }
+        return;
+      }
+
+      // The sorted view is derived from originalPhotos, so dropping the photos
+      // here is enough — the gallery re-sorts itself.
+      if (currentPathRef.current === dir) {
+        setOriginalPhotos((prev) => prev.filter((p) => !pending.includes(p.path)));
+      }
+      restorePending();
+    } finally {
+      deleteInFlightRef.current = false;
+    }
+  }, [deletePendingPaths, currentPath, fetchPhotos, reportMutationFailure]);
 
   const handleRestoreDeleted = useCallback(() => {
     setHiddenPaths((prev) => prev.filter((p) => !deletePendingPaths.includes(p)));
@@ -901,43 +1030,52 @@ export default function GalleryPage() {
 
   const handleTogglePanorama = useCallback(async (photo: Photo) => {
     const isCurrentlyPanorama = panoramaPaths.includes(photo.path);
-    setPanoramaPaths((prev) =>
-      isCurrentlyPanorama ? prev.filter((p) => p !== photo.path) : [...prev, photo.path],
+    setMutationError(null);
+    const dir = currentPath;
+    const result = await callMutation<{ success?: boolean }>(
+      '/api/panoramas',
+      isCurrentlyPanorama ? 'DELETE' : 'POST',
+      { path: photo.path, dir },
     );
-    try {
-      await fetch('/api/panoramas', {
-        method: isCurrentlyPanorama ? 'DELETE' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: photo.path, dir: currentPath }),
-      });
-    } catch { }
-  }, [currentPath, panoramaPaths]);
+    if (!result.ok) {
+      reportMutationFailure(result.status, 'Не удалось изменить отметку панорамы. Попробуйте ещё раз.');
+      return;
+    }
+    if (currentPathRef.current !== dir) return;
+    metadataRequestSeqRef.current += 1;
+    setPanoramaPaths((prev) => {
+      const currently = prev.includes(photo.path);
+      if (isCurrentlyPanorama) return currently ? prev.filter((p) => p !== photo.path) : prev;
+      return currently ? prev : [...prev, photo.path];
+    });
+  }, [currentPath, panoramaPaths, reportMutationFailure]);
 
   const handleToggleCover = useCallback(async (photo: Photo) => {
     const isCurrentlyCover = coverPaths.includes(photo.path);
-    if (isCurrentlyCover) {
-      setCoverPaths((prev) => prev.filter((p) => p !== photo.path));
-      try {
-        await fetch('/api/covers', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path: photo.path, dir: currentPath }),
-        });
-      } catch { }
-    } else {
-      setCoverPaths((prev) => {
-        if (prev.length >= MAX_COVERS) return [...prev.slice(1), photo.path];
-        return [...prev, photo.path];
-      });
-      try {
-        await fetch('/api/covers', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path: photo.path, dir: currentPath }),
-        });
-      } catch { }
+    const dir = currentPath;
+    setMutationError(null);
+    const result = await callMutation<{ success?: boolean; covers?: unknown }>(
+      '/api/covers',
+      isCurrentlyCover ? 'DELETE' : 'POST',
+      { path: photo.path, dir },
+    );
+    if (!result.ok) {
+      reportMutationFailure(result.status, 'Не удалось изменить обложку. Попробуйте ещё раз.');
+      return;
     }
-  }, [currentPath, coverPaths, MAX_COVERS]);
+    if (currentPathRef.current === dir) metadataRequestSeqRef.current += 1;
+    const covers = result.data.covers;
+    if (Array.isArray(covers) && covers.every((p): p is string => typeof p === 'string')) {
+      setCoverPaths(covers);
+      return;
+    }
+    setCoverPaths((prev) => {
+      if (isCurrentlyCover) return prev.filter((p) => p !== photo.path);
+      if (prev.includes(photo.path)) return prev;
+      if (prev.length >= MAX_COVERS) return [...prev.slice(1), photo.path];
+      return [...prev, photo.path];
+    });
+  }, [currentPath, coverPaths, MAX_COVERS, reportMutationFailure, setCoverPaths]);
 
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -1302,6 +1440,26 @@ export default function GalleryPage() {
         </main>
 
         <GalleryFooter />
+
+        {mutationError && (
+          <div
+            role="alert"
+            className="fixed left-1/2 top-4 z-[100] w-[min(92vw,32rem)] -translate-x-1/2"
+          >
+            <div className="flex items-start gap-2 rounded-[var(--r-md)] border border-red-500/50 bg-[var(--bg-elev)] px-3 py-2 text-sm text-red-600 shadow-[var(--shadow-card)] dark:text-red-400">
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span className="flex-1">{mutationError}</span>
+              <button
+                type="button"
+                onClick={() => setMutationError(null)}
+                aria-label="Закрыть сообщение об ошибке"
+                className="shrink-0 rounded p-0.5 hover:bg-red-500/10"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+          </div>
+        )}
 
         {lightboxOpen && (
           <Lightbox
