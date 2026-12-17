@@ -105,15 +105,29 @@ function parseEnvFile(path) {
 // two levels up. `directory` (the location this plugin instance loaded for) is
 // the better signal when it agrees, and keeps this working if the plugin file is
 // ever moved to the global plugin dir.
-function findBridgeDir(directory) {
-  const fromContext = directory ? resolve(directory) : null
-  const fromFile = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..")
-  for (const base of [fromContext, fromFile]) {
-    if (!base) continue
-    const dir = join(base, "telegram-bot")
-    if (existsSync(join(dir, "bot.mjs"))) return dir
+//
+// Worktrees carry the tracked `telegram-bot/` scripts but never `.env` (it is
+// owner state, gitignored and not copied into new worktrees), so the bridge's
+// real home is the main checkout: `project.canonical`. Prefer whichever
+// candidate actually has `.env`; otherwise fall back to the first script dir so
+// the caller's existing "`.env` not found" diagnostic stays useful.
+function findBridgeDir(directory, project) {
+  const bases = []
+  for (const base of [directory, project?.canonical, project?.directory]) {
+    if (base) bases.push(resolve(base))
   }
-  return null
+  bases.push(resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."))
+  const seen = new Set()
+  const withScripts = []
+  for (const base of bases) {
+    if (seen.has(base)) continue
+    seen.add(base)
+    const dir = join(base, "telegram-bot")
+    if (!existsSync(join(dir, "bot.mjs"))) continue
+    if (existsSync(join(dir, ".env"))) return dir
+    withScripts.push(dir)
+  }
+  return withScripts[0] ?? null
 }
 
 // ── process liveness ─────────────────────────────────────────────────────────
@@ -277,8 +291,8 @@ const TelegramAutostartPlugin = {
       }
     }
 
-    const { directory } = ctx.location ?? {}
-    const bridgeDir = findBridgeDir(directory)
+    const { directory, project } = ctx.location ?? {}
+    const bridgeDir = findBridgeDir(directory, project)
     if (!bridgeDir) {
       log("debug", "telegram-bot/ not found — plugin inactive")
       return

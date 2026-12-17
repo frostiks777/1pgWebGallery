@@ -50,11 +50,7 @@ TELEGRAM_PROXY=http://127.0.0.1:10809
 Перезапусти бота после правки: Windows — `taskkill /PID <pid из .bot.pid> /F`,
 Linux/macOS — `kill <pid из .bot.pid>`, затем `node bot.mjs`.
 
-## 3. Автозапуск и автоуведомления с opencode
-
-> **Только для opencode-сессий.** DSH не загружает `.opencode/plugins/`, поэтому автозапуска
-> бота и автоуведомлений в DSH-сессиях нет: отбивку агент отправляет вручную из корня
-> репозитория — `node telegram-bot/notify.mjs "Заголовок" "Текст"`.
+## 3. Автозапуск и автоуведомления (opencode и DSH)
 
 `.opencode/plugins/telegram-autostart.js` работает сам при старте opencode — и в GUI, и в CLI:
 
@@ -70,10 +66,19 @@ Linux/macOS — `kill <pid из .bot.pid>`, затем `node bot.mjs`.
 
 | Переменная в `.env` | Что делает |
 |---|---|
-| `TELEGRAM_NOTIFY=on` | автоуведомления включены (читает плагин, не скрипты моста) |
+| `TELEGRAM_NOTIFY=on` | автоуведомления включены (читают плагины opencode и DSH, не скрипты моста) |
 | `TELEGRAM_NOTIFY=off` (по умолчанию) | только ручные `notify.mjs` / `reply.mjs` |
 
 - Только в этом репозитории (project-level plugin, opencode грузит `.opencode/plugins/` сам).
+- В worktree `.env` не копируется (это состояние владельца): плагин opencode ищет `.env` в
+  основном checkout (`project.canonical`) и переиспользует его мост, а свой worktree
+  остаётся фильтром peer-сессий — уведомления шлёт только своя сессия.
+- DSH не загружает `.opencode/plugins/`; для галереи есть глобальный локальный плагин
+  `~/.dsh/local-plugins/dsh-telegram-notify` (подключён через `~/.dsh/cordis.patch.yml`).
+  Он слушает `session/event` (`turn/end`) и шлёт через `telegram-bot/notify.mjs` только
+  сессии, чей git common-dir — `.git` этого репозитория (main checkout и его worktrees);
+  сессии других проектов и субагенты игнорируются. Проверка:
+  `node ~/.dsh/local-plugins/dsh-telegram-notify/smoke.mjs`.
 - Если `telegram-bot/bot.mjs` или `.env` нет — плагин молча ничего не делает.
 - Защита от дублей: pid в `telegram-bot/.bot.pid` + проверка живости процесса.
 - Остановить: Windows — `taskkill /PID <число из .bot.pid> /F`; Linux/macOS —
