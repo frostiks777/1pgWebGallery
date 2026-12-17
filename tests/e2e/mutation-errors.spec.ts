@@ -341,4 +341,110 @@ test.describe('mutation error handling (#313)', () => {
     await expect(cards).toHaveCount(1);
     expect(deletedDir).toBe('');
   });
+
+  test('show-all response from the previous folder does not clear the new folder hidden list', async ({
+    page,
+  }) => {
+    const rootPhotos = [
+      {
+        name: 'root-hidden.jpg',
+        path: '/demo-photos/01_mountain_sunset.jpg',
+        lastModified: '2025-01-01T10:00:00.000Z',
+        size: 100,
+        mimeType: 'image/jpeg',
+      },
+      {
+        name: 'root-visible.jpg',
+        path: '/demo-photos/02_tropical_beach.jpg',
+        lastModified: '2025-02-01T10:00:00.000Z',
+        size: 100,
+        mimeType: 'image/jpeg',
+      },
+    ];
+    const otherPhotos = [
+      {
+        name: 'other-hidden.jpg',
+        path: '/demo-photos/03_enchanted_forest.jpg',
+        lastModified: '2025-03-01T10:00:00.000Z',
+        size: 100,
+        mimeType: 'image/jpeg',
+      },
+    ];
+
+    await page.route('**/api/folders**', (route) => {
+      const p = new URL(route.request().url()).searchParams.get('path') ?? '';
+      return route.fulfill({
+        json: {
+          success: true,
+          folders:
+            p === ''
+              ? [{ name: 'Other', path: 'Other', lastModified: '2025-01-01T00:00:00.000Z', previewPhotos: [] }]
+              : [],
+        },
+      });
+    });
+    await mockDirMeta(page, { covers: [rootPhotos[0].path] });
+    await page.route('**/api/photos**', (route) => {
+      const p = new URL(route.request().url()).searchParams.get('path') ?? '';
+      return route.fulfill({
+        json: {
+          success: true,
+          mode: 'webdav',
+          photos: p === '' ? rootPhotos : otherPhotos,
+        },
+      });
+    });
+
+    let releaseHidden!: () => void;
+    const hiddenGate = new Promise<void>((resolve) => {
+      releaseHidden = resolve;
+    });
+    let patchedDir: string | undefined;
+    await page.route('**/api/hidden**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'GET') {
+        const dir = new URL(request.url()).searchParams.get('dir') ?? '';
+        return route.fulfill({
+          json: { paths: dir === '' ? [rootPhotos[0].path] : [otherPhotos[0].path] },
+        });
+      }
+      const body = request.postDataJSON() as { dir: string };
+      patchedDir = body.dir;
+      await hiddenGate;
+      return route.fulfill({ json: { success: true } });
+    });
+
+    await page.goto('/');
+    const cards = page.locator('.obs-photo-card');
+    await expect(cards).toHaveCount(1);
+    const showAll = page.getByRole('button', { name: /Показать 1 скрытых фото/ });
+    await expect(showAll).toBeVisible();
+
+    const patchRequest = page.waitForRequest(
+      (req) => req.method() === 'PATCH' && req.url().includes('/api/hidden'),
+    );
+    await showAll.click();
+    await patchRequest;
+
+    const otherHidden = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'GET' &&
+        res.url().includes('/api/hidden') &&
+        res.url().includes('dir=Other'),
+    );
+    await page.getByRole('button', { name: 'Other' }).click();
+    await otherHidden;
+    await expect(cards).toHaveCount(0);
+    await expect(showAll).toBeVisible();
+
+    const patchResponse = page.waitForResponse(
+      (res) => res.request().method() === 'PATCH' && res.url().includes('/api/hidden'),
+    );
+    releaseHidden();
+    await patchResponse;
+    await page.waitForTimeout(200);
+    await expect(cards).toHaveCount(0);
+    await expect(showAll).toBeVisible();
+    expect(patchedDir).toBe('');
+  });
 });

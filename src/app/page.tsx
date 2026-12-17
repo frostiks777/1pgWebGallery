@@ -886,14 +886,16 @@ export default function GalleryPage() {
 
   const handleHidePhoto = useCallback(async (photo: Photo) => {
     setMutationError(null);
+    const dir = currentPath;
     const result = await callMutation<{ success?: boolean }>('/api/hidden', 'POST', {
       path: photo.path,
-      dir: currentPath,
+      dir,
     });
     if (!result.ok) {
       reportMutationFailure(result.status, 'Не удалось скрыть фото. Попробуйте ещё раз.');
       return;
     }
+    if (currentPathRef.current !== dir) return;
 
     const currentVisible = photos.filter((p) => !hiddenPaths.includes(p.path));
     const hiddenIdx = currentVisible.findIndex((p) => p.path === photo.path);
@@ -912,14 +914,16 @@ export default function GalleryPage() {
 
   const handleShowAll = useCallback(async () => {
     setMutationError(null);
+    const dir = currentPath;
     const result = await callMutation<{ success?: boolean }>('/api/hidden', 'PATCH', {
       paths: [],
-      dir: currentPath,
+      dir,
     });
     if (!result.ok) {
       reportMutationFailure(result.status, 'Не удалось показать скрытые фото. Попробуйте ещё раз.');
       return;
     }
+    if (currentPathRef.current !== dir) return;
     setHiddenPaths([]);
   }, [currentPath, reportMutationFailure]);
 
@@ -1003,15 +1007,17 @@ export default function GalleryPage() {
   const handleTogglePanorama = useCallback(async (photo: Photo) => {
     const isCurrentlyPanorama = panoramaPaths.includes(photo.path);
     setMutationError(null);
+    const dir = currentPath;
     const result = await callMutation<{ success?: boolean }>(
       '/api/panoramas',
       isCurrentlyPanorama ? 'DELETE' : 'POST',
-      { path: photo.path, dir: currentPath },
+      { path: photo.path, dir },
     );
     if (!result.ok) {
       reportMutationFailure(result.status, 'Не удалось изменить отметку панорамы. Попробуйте ещё раз.');
       return;
     }
+    if (currentPathRef.current !== dir) return;
     setPanoramaPaths((prev) => {
       const currently = prev.includes(photo.path);
       if (isCurrentlyPanorama) return currently ? prev.filter((p) => p !== photo.path) : prev;
