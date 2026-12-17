@@ -498,12 +498,16 @@ export default function GalleryPage() {
   // Fetch per-directory metadata (hidden + panoramas + covers) whenever folder changes
   useEffect(() => {
     if (!canLoadData) return;
-    const dirParam = currentPath ? `?dir=${encodeURIComponent(currentPath)}` : '?dir=';
+    const dir = currentPath;
+    const dirParam = dir ? `?dir=${encodeURIComponent(dir)}` : '?dir=';
     Promise.all([
       fetch(`/api/hidden${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
       fetch(`/api/panoramas${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
       fetch(`/api/covers${dirParam}`).then((r) => r.json()).catch(() => ({ paths: [] })),
     ]).then(([hiddenData, panoramaData, coverData]) => {
+      // A slow metadata response from the previous folder must not overwrite
+      // the shared hidden/panorama lists of the folder the user is on now.
+      if (currentPathRef.current !== dir) return;
       if (Array.isArray(hiddenData.paths)) setHiddenPaths(hiddenData.paths);
       if (Array.isArray(panoramaData.paths)) setPanoramaPaths(panoramaData.paths);
       // Always write the key, empty list included: its presence is what marks
@@ -639,13 +643,15 @@ export default function GalleryPage() {
     return fetch(`/api/folders${params}`)
       .then((r) => r.json())
       .then((data: FoldersResponse) => {
+        if (currentPathRef.current !== path) return;
         setFolders(data.success ? data.folders : []);
       })
       .catch(() => {
+        if (currentPathRef.current !== path) return;
         setFolders([]);
       })
       .finally(() => {
-        setIsFoldersLoading(false);
+        if (currentPathRef.current === path) setIsFoldersLoading(false);
       });
   }, []);
 

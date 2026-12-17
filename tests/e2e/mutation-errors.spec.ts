@@ -447,4 +447,131 @@ test.describe('mutation error handling (#313)', () => {
     await expect(showAll).toBeVisible();
     expect(patchedDir).toBe('');
   });
+
+  test('stale folders response from the previous folder does not replace the new folder list', async ({
+    page,
+  }) => {
+    const folder = (name: string) => ({
+      name,
+      path: name,
+      lastModified: '2025-01-01T00:00:00.000Z',
+      previewPhotos: [],
+    });
+    let releaseAFolders!: () => void;
+    const aFoldersGate = new Promise<void>((resolve) => {
+      releaseAFolders = resolve;
+    });
+    let signalAFoldersStarted!: () => void;
+    const aFoldersStarted = new Promise<void>((resolve) => {
+      signalAFoldersStarted = resolve;
+    });
+
+    await page.route('**/api/folders**', async (route) => {
+      const p = new URL(route.request().url()).searchParams.get('path') ?? '';
+      if (p === 'Alpha') {
+        signalAFoldersStarted();
+        await aFoldersGate;
+        return route.fulfill({ json: { success: true, folders: [folder('StaleFromA')] } });
+      }
+      const folders =
+        p === '' ? [folder('Alpha'), folder('Beta')] : p === 'Beta' ? [folder('SubB')] : [];
+      return route.fulfill({ json: { success: true, folders } });
+    });
+    await mockDirMeta(page, { covers: [] });
+    await page.route('**/api/photos**', (route) =>
+      route.fulfill({ json: { success: true, mode: 'webdav', photos: [] } }),
+    );
+
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Alpha', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Alpha', exact: true }).click();
+    await aFoldersStarted;
+
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Beta', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Beta', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'SubB', exact: true })).toBeVisible();
+
+    releaseAFolders();
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('button', { name: 'SubB', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'StaleFromA', exact: true })).toHaveCount(0);
+  });
+
+  test('stale metadata response from the previous folder does not hide photos in the new folder', async ({
+    page,
+  }) => {
+    const photo = {
+      name: 'shared.jpg',
+      path: '/demo-photos/01_mountain_sunset.jpg',
+      lastModified: '2025-01-01T10:00:00.000Z',
+      size: 100,
+      mimeType: 'image/jpeg',
+    };
+
+    await page.route('**/api/folders**', (route) => {
+      const p = new URL(route.request().url()).searchParams.get('path') ?? '';
+      return route.fulfill({
+        json: {
+          success: true,
+          folders:
+            p === ''
+              ? [{ name: 'Other', path: 'Other', lastModified: '2025-01-01T00:00:00.000Z', previewPhotos: [] }]
+              : [],
+        },
+      });
+    });
+    await mockDirMeta(page, { covers: [photo.path] });
+    await page.route('**/api/photos**', (route) =>
+      route.fulfill({ json: { success: true, mode: 'webdav', photos: [photo] } }),
+    );
+
+    let releaseRootHidden!: () => void;
+    const rootHiddenGate = new Promise<void>((resolve) => {
+      releaseRootHidden = resolve;
+    });
+    let signalRootHiddenStarted!: () => void;
+    const rootHiddenStarted = new Promise<void>((resolve) => {
+      signalRootHiddenStarted = resolve;
+    });
+    await page.route('**/api/hidden**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'GET') {
+        const dir = new URL(request.url()).searchParams.get('dir') ?? '';
+        if (dir === '') {
+          signalRootHiddenStarted();
+          await rootHiddenGate;
+          return route.fulfill({ json: { paths: [photo.path] } });
+        }
+        return route.fulfill({ json: { paths: [] } });
+      }
+      return route.fulfill({ json: { success: true } });
+    });
+
+    await page.goto('/');
+    await rootHiddenStarted;
+    const cards = page.locator('.obs-photo-card');
+    await expect(cards).toHaveCount(1);
+
+    const otherHidden = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'GET' &&
+        new URL(res.url()).pathname === '/api/hidden' &&
+        new URL(res.url()).searchParams.get('dir') === 'Other',
+    );
+    await page.getByRole('button', { name: 'Other' }).click();
+    await otherHidden;
+    await expect(cards).toHaveCount(1);
+
+    const rootHiddenResponse = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'GET' &&
+        new URL(res.url()).pathname === '/api/hidden' &&
+        new URL(res.url()).searchParams.get('dir') === '',
+    );
+    releaseRootHidden();
+    await rootHiddenResponse;
+    await page.waitForTimeout(200);
+    await expect(cards).toHaveCount(1);
+  });
 });
